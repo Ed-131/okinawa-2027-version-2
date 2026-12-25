@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>沖繩 5天4夜旅遊手冊 🌊 2027/01/15 - 01/19</title>
+  <title>沖繩5天4夜旅遊手冊 🌊 2027/01/15 - 01/19</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: 可愛圓體 Zen Maru Gothic + 清晰內文 Noto Sans TC -->
@@ -109,7 +109,7 @@
           🐋
         </div>
         <div class="leading-tight truncate">
-          <h1 class="font-cute font-black text-base sm:text-lg text-ocean-700 truncate">沖繩 5天4夜手冊</h1>
+          <h1 class="font-cute font-black text-base sm:text-lg text-ocean-700 truncate">沖繩5天4夜旅遊手冊</h1>
           <p class="text-[11px] font-bold text-ocean-500 tracking-wide">2027/01/15 – 01/19 · 4人自駕</p>
         </div>
       </div>
@@ -162,12 +162,11 @@
 
       <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-xs font-bold mb-2">
-            <span>🌺 OKINAWA WINTER ROAD TRIP</span>
-            <span id="syncBadge" class="ml-1 px-2 py-0.5 rounded-full bg-emerald-400/30 text-white text-[10px]">☁️ 連線中...</span>
+          <div class="mb-2">
+            <span id="syncBadge" class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-400/30 backdrop-blur-sm text-white text-xs font-bold">☁️ 連線中...</span>
           </div>
           <h2 class="font-cute font-black text-2xl sm:text-3xl tracking-tight drop-shadow-sm">
-            沖繩湛藍冬季自駕遊 🚗✨
+            沖繩湛藍冬季自駕遊
           </h2>
           <p class="text-sm text-blue-50 mt-1 font-medium">
             2027/01/15 (五) ～ 2027/01/19 (二) · 那霸 ➔ 北谷 ➔ 古宇利島 ➔ 那霸
@@ -670,15 +669,15 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">指定時間（選填固定）</label>
-            <input type="time" id="itinTime" value="10:00"
-              class="w-full px-3 py-2 rounded-xl border-2 border-ocean-200 text-sm font-bold text-ocean-700" />
+            <label class="block text-xs font-bold text-slate-600 mb-1">固定預約時間（選填）</label>
+            <input type="time" id="itinTime" value="10:00" onchange="onItinTimeInputChange()"
+              class="w-full px-3 py-2 rounded-xl border-2 border-ocean-200 text-sm font-bold text-ocean-700 transition-opacity" />
           </div>
         </div>
 
         <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-ocean-50/80 border border-ocean-100 cursor-pointer text-xs font-bold text-ocean-700">
-          <input type="checkbox" id="itinLockTime" class="w-4 h-4 accent-ocean-500 rounded" />
-          <span>🔒 固定此時段（如餐廳預約／看夕陽，不跟隨上一站自動推算）</span>
+          <input type="checkbox" id="itinLockTime" onchange="onItinLockToggle()" class="w-4 h-4 accent-ocean-500 rounded" />
+          <span id="itinLockHint">🔒 鎖定上方預約時段（未勾選時，系統會依出發時間與車程自動推算抵達時間）</span>
         </label>
 
         <div>
@@ -793,7 +792,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1">消費日期 *</label>
-            <input type="date" id="expDate" value="2027-01-15" required
+            <input type="date" id="expDate" required
               class="w-full px-3 py-2 rounded-xl border-2 border-ocean-200 text-sm font-bold text-ocean-700" />
           </div>
           <div>
@@ -1909,75 +1908,93 @@
         '  return "";',
         '}',
         'function extractCoordsFromUrl_(url) {',
-        '  var a = url.match(/@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/);',
-        '  if (a) return { lat: parseFloat(a[1]), lng: parseFloat(a[2]) };',
+        '  var isOk = function(la, ln) { return !isNaN(la) && !isNaN(ln) && la >= 24.0 && la <= 27.5 && ln >= 122.5 && ln <= 131.5; };',
         '  var b = url.match(/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/);',
-        '  if (b) return { lat: parseFloat(b[1]), lng: parseFloat(b[2]) };',
+        '  if (b && isOk(parseFloat(b[1]), parseFloat(b[2]))) return { lat: parseFloat(b[1]), lng: parseFloat(b[2]) };',
         '  var c = url.match(/[?&](?:q|ll)=(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/);',
-        '  if (c) return { lat: parseFloat(c[1]), lng: parseFloat(c[2]) };',
+        '  if (c && isOk(parseFloat(c[1]), parseFloat(c[2]))) return { lat: parseFloat(c[1]), lng: parseFloat(c[2]) };',
+        '  var a = url.match(/@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/);',
+        '  if (a && isOk(parseFloat(a[1]), parseFloat(a[2]))) return { lat: parseFloat(a[1]), lng: parseFloat(a[2]) };',
         '  return null;',
         '}',
-        'function decodeHtmlEntities_(s) {',
-        '  return s.replace(/&amp;/g, "&").replace(/&quot;/g, \'"\').replace(/&#39;/g, "\'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");',
+        'function decodeHtmlEntities_(str) {',
+        '  return str.replace(/&amp;/g, "&").replace(/&quot;/g, \'"\').replace(/&#39;/g, "\'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");',
         '}',
         'function sendOut_(obj, cb) {',
         '  var json = JSON.stringify(obj);',
-        '  if (cb) return ContentService.createTextOutput(cb + "(" + json + ");").setMimeType(ContentService.MimeType.JAVASCRIPT);',
+        '  if (cb) {',
+        '    return ContentService.createTextOutput(cb + "(" + json + ");").setMimeType(ContentService.MimeType.JAVASCRIPT);',
+        '  }',
         '  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);',
         '}'
       ].join('\n');
 
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(gasCode)
+          .then(() => showToast('📋 已複製新版二合一 GAS 程式碼！'))
+          .catch(() => fallbackCopyText(gasCode));
+      } else {
+        fallbackCopyText(gasCode);
+      }
+    };
+
+    function fallbackCopyText(text) {
       const ta = document.createElement('textarea');
-      ta.value = gasCode;
+      ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
       try {
         document.execCommand('copy');
-        showToast('📋 已複製二合一 GAS 程式碼！請貼回 Code.gs 並部署「新版本」');
+        showToast('📋 已複製新版二合一 GAS 程式碼！');
       } catch (e) {
-        showToast('⚠️ 複製失敗，請重試');
+        showToast('⚠️ 無法自動複製，請手動確認瀏覽器權限');
       }
       document.body.removeChild(ta);
-    };
+    }
 
     window.testGasConnection = async function() {
       const url = document.getElementById('gasUrlInput').value.trim();
       const resBox = document.getElementById('gasTestResult');
       const btn = document.getElementById('gasTestBtn');
-      if (!url || !url.startsWith('https://script.google.com/') || !url.endsWith('/exec')) {
-        resBox.className = 'text-xs p-3 rounded-2xl border bg-amber-50 border-amber-200 text-amber-800';
-        resBox.textContent = '⚠️ 請貼上完整的 Google Apps Script 網址（必須以 https://script.google.com/ 開頭且以 /exec 結尾）。';
+
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        resBox.className = 'text-xs p-3 rounded-2xl border bg-rose-50 border-rose-200 text-rose-700 font-bold';
+        resBox.textContent = '❌ 請先貼上正確的 Google Apps Script 網址（https://script.google.com/.../exec）';
         resBox.classList.remove('hidden');
         return;
       }
 
       btn.disabled = true;
-      btn.textContent = '⏳ 測試中...';
-      resBox.className = 'text-xs p-3 rounded-2xl border bg-ocean-50 border-ocean-200 text-ocean-700';
-      resBox.textContent = '正在測試雲端共編資料庫與短網址解析...';
+      btn.textContent = '測試中...';
+      resBox.className = 'text-xs p-3 rounded-2xl border bg-ocean-50 border-ocean-200 text-ocean-700 font-bold';
+      resBox.textContent = '🌊 正在測試 GAS 雲端共編與短網址解析連線...';
       resBox.classList.remove('hidden');
 
       try {
         const dbRes = await callGasJsonp(url, { action: 'load' });
         const dbOk = Boolean(dbRes && dbRes.ok);
-        const testTarget = 'https://maps.app.goo.gl/SToeaEuKSXpiZyq59';
-        const data = await callGasApi(url, testTarget);
-        if (data && data.ok) {
-          const regionLabel = REGIONS[data.region]?.label || data.region;
-          resBox.className = 'text-xs p-3 rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-800';
-          resBox.innerHTML = `✅ <b>短網址解析成功：</b>${escapeHtml(data.name || '(未取得名稱)')}（${escapeHtml(regionLabel)}）<br>${
-            dbOk
-              ? '☁️ <b>雲端共編資料庫：已就緒！</b>點「儲存並啟用雲端共編」即可跨裝置同步。'
-              : '⚠️ <b>雲端共編尚未更新：</b>請點下方複製新版二合一 GAS 程式碼並部署「新版本」。'
-          }`;
+
+        const mapRes = await callGasApi(url, 'https://maps.app.goo.gl/SToeaEuKSXpiZyq59');
+        const mapOk = Boolean(mapRes && mapRes.ok);
+
+        if (dbOk && mapOk) {
+          resBox.className = 'text-xs p-3 rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-700 space-y-1';
+          resBox.innerHTML = `
+            <div class="font-bold">✅ 連線與解析測試完全成功！</div>
+            <div>☁️ 雲端共編資料庫：正常（已讀取 ${(dbRes.itinerary || []).length} 筆行程、${(dbRes.spots || []).length} 筆口袋名單）</div>
+            <div>📍 短網址展開測試：<b>${escapeHtml(mapRes.name || '已成功展開')}</b>（${REGIONS[mapRes.region]?.label || '已定位'}）</div>
+          `;
         } else {
-          throw new Error(data?.error || '回傳格式異常');
+          throw new Error(dbRes?.error || mapRes?.error || '請確認已更新為新版二合一程式碼並部署新版本');
         }
       } catch (err) {
-        resBox.className = 'text-xs p-3 rounded-2xl border bg-rose-50 border-rose-200 text-rose-700';
-        resBox.innerHTML = `❌ <b>測試失敗：</b>${escapeHtml(err.message)}<br>請確認已覆蓋新版程式碼並部署「新版本」，且存取權限為「所有人」。`;
+        resBox.className = 'text-xs p-3 rounded-2xl border bg-rose-50 border-rose-200 text-rose-700 space-y-1';
+        resBox.innerHTML = `
+          <div class="font-bold">❌ 測試失敗：${escapeHtml(err.message)}</div>
+          <div>請確認 Apps Script 部署時「誰可以存取」已選為 <b>所有人</b>，且已複製新版程式碼重新部署成「新版本」。</div>
+        `;
       } finally {
         btn.disabled = false;
         btn.textContent = '🧪 測試連線與解析';
@@ -1989,6 +2006,14 @@
       if (lat >= 26.52) return 'north';
       if (lat >= 26.27) return 'central';
       return 'south';
+    }
+
+    // 確認經緯度落在沖繩合理範圍，避免誤抓到 Google Maps 畫面中心點（如台灣座標）
+    function isValidOkinawaCoord(lat, lng) {
+      return typeof lat === 'number' && typeof lng === 'number'
+        && !isNaN(lat) && !isNaN(lng)
+        && lat >= 24.0 && lat <= 27.5
+        && lng >= 122.5 && lng <= 131.5;
     }
 
     function parseFullGoogleMapsUrl(url) {
@@ -2010,14 +2035,22 @@
         }
       }
 
-      const atMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      // 優先抓真實地標座標 (!3dLAT!4dLNG)，其次抓查詢座標，最後才抓畫面中心點 (@LAT,LNG)
       const bangMatch = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-      if (bangMatch) {
-        lat = parseFloat(bangMatch[1]);
-        lng = parseFloat(bangMatch[2]);
-      } else if (atMatch) {
-        lat = parseFloat(atMatch[1]);
-        lng = parseFloat(atMatch[2]);
+      const qCoordMatch = url.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      const atMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+
+      const candidates = [bangMatch, qCoordMatch, atMatch];
+      for (const m of candidates) {
+        if (m) {
+          const cLat = parseFloat(m[1]);
+          const cLng = parseFloat(m[2]);
+          if (isValidOkinawaCoord(cLat, cLng)) {
+            lat = cLat;
+            lng = cLng;
+            break;
+          }
+        }
       }
 
       return { name, lat, lng, region: inferRegionByLat(lat) };
@@ -2094,13 +2127,28 @@
         const data = await callGasApi(state.gasUrl, extractedUrl);
         if (data && data.ok) {
           if (data.name) nameInput.value = data.name;
-          if (data.region && REGIONS[data.region]) regionInput.value = data.region;
-          if (data.lat) latInput.value = data.lat;
-          if (data.lng) lngInput.value = data.lng;
+          // 優先從展開後的完整網址再做一次 !3d!4d 精準座標提取，避免舊版 GAS 抓到 @ 畫面中心點
+          let bestLat = typeof data.lat === 'number' ? data.lat : parseFloat(data.lat);
+          let bestLng = typeof data.lng === 'number' ? data.lng : parseFloat(data.lng);
+          if (data.expandedUrl) {
+            const expParsed = parseFullGoogleMapsUrl(data.expandedUrl);
+            if (isValidOkinawaCoord(expParsed.lat, expParsed.lng)) {
+              bestLat = expParsed.lat;
+              bestLng = expParsed.lng;
+            }
+          }
+          if (isValidOkinawaCoord(bestLat, bestLng)) {
+            latInput.value = bestLat;
+            lngInput.value = bestLng;
+            const inferred = inferRegionByLat(bestLat);
+            if (inferred && REGIONS[inferred]) regionInput.value = inferred;
+          } else if (data.region && REGIONS[data.region]) {
+            regionInput.value = data.region;
+          }
 
           statusBox.className = 'text-[11px] text-emerald-600 font-bold';
           statusBox.textContent = data.name
-            ? `✅ 自動展開成功：「${data.name}」（${REGIONS[data.region]?.label || '已定位'}）`
+            ? `✅ 自動展開成功：「${data.name}」（${REGIONS[regionInput.value]?.label || '已定位'}${isValidOkinawaCoord(bestLat, bestLng) ? '・已取得精確座標' : ''}）`
             : '✅ 短網址已展開，但未抓到名稱，請手動輸入名稱。';
         } else {
           throw new Error(data?.error || '解析回傳錯誤');
@@ -2115,8 +2163,16 @@
     };
 
     // =========================================================
-    // 7. 每日行程：起點→最近鄰順路→終點、預估車程、時間推算與手動排序
+    // 7. 每日行程：全局最佳順路排 + OSRM 真實路網車程 + 時間推算 + 手動排序
     // =========================================================
+    const osrmLegCache = new Map();
+    const osrmInFlight = new Set();
+    const osrmFailed = new Set();
+
+    function makeLegKey(ptA, ptB) {
+      return `${ptA.lat.toFixed(4)},${ptA.lng.toFixed(4)}->${ptB.lat.toFixed(4)},${ptB.lng.toFixed(4)}`;
+    }
+
     function getEffectiveCoords(item) {
       const lat = (typeof item.lat === 'number' && !isNaN(item.lat))
         ? item.lat
@@ -2125,11 +2181,12 @@
         ? item.lng
         : (item.lng !== null && item.lng !== undefined && item.lng !== '' && !isNaN(parseFloat(item.lng)) ? parseFloat(item.lng) : null);
 
-      if (lat !== null && lng !== null) {
-        return { lat, lng, isApprox: false };
+      if (isValidOkinawaCoord(lat, lng)) {
+        return { lat, lng, isApprox: false, region: item.region || inferRegionByLat(lat) || 'south' };
       }
-      const reg = REGIONS[item.region] || REGIONS.south;
-      return { lat: reg.fallbackLat, lng: reg.fallbackLng, isApprox: true };
+      const regKey = REGIONS[item.region] ? item.region : 'south';
+      const reg = REGIONS[regKey];
+      return { lat: reg.fallbackLat, lng: reg.fallbackLng, isApprox: true, region: regKey };
     }
 
     // Haversine 球面直線距離（公里）
@@ -2143,23 +2200,113 @@
       return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    // 依沖繩道路係數與路段均速估算行車距離與分鐘數
-    function estimateDrive(ptA, ptB) {
-      const straightKm = haversineKm(ptA.lat, ptA.lng, ptB.lat, ptB.lng);
+    // 計算兩站車程：優先使用 OSRM 真實路網快取，否則使用沖繩專屬校正公式
+    function estimateDrive(ptA, ptB, nameA = '', nameB = '') {
       const isApprox = Boolean(ptA.isApprox || ptB.isApprox);
-      if (straightKm < 0.15) {
-        return { roadKm: 0.1, minutes: 2, isApprox };
+      if (!isApprox) {
+        const key = makeLegKey(ptA, ptB);
+        if (osrmLegCache.has(key)) {
+          return osrmLegCache.get(key);
+        }
       }
-      const roadKm = straightKm * 1.32;
-      let speedKmh = 35;
+
+      const straightKm = haversineKm(ptA.lat, ptA.lng, ptB.lat, ptB.lng);
+
+      // 修正：若兩個不同景點皆缺少精確座標且位於同一沖繩區域，避免誤算成 0.1 km / 2 分鐘
+      if (isApprox && straightKm < 0.5) {
+        const samePlace = nameA && nameB && nameA.trim() === nameB.trim();
+        if (samePlace) {
+          return { roadKm: 0, minutes: 0, isApprox: true, source: 'approx' };
+        }
+        return { roadKm: 6.0, minutes: 16, isApprox: true, source: 'approx' };
+      }
+
+      if (straightKm < 0.15) {
+        return { roadKm: 0.2, minutes: 3, isApprox, source: isApprox ? 'approx' : 'estimate' };
+      }
+
+      // 沖繩海岸彎繞道路係數 (1.38) + 分級道路均速 + 3 分鐘停車進出緩衝
+      const roadKm = straightKm * 1.38;
+      let speedKmh = 32;
       if (roadKm <= 5) speedKmh = 22;
-      else if (roadKm > 20) speedKmh = 48;
-      const minutes = Math.max(5, Math.round((roadKm / speedKmh) * 60));
+      else if (roadKm > 25) speedKmh = 45;
+      const minutes = Math.max(5, Math.round((roadKm / speedKmh) * 60 + 3));
       return {
         roadKm: Math.round(roadKm * 10) / 10,
         minutes,
-        isApprox
+        isApprox,
+        source: isApprox ? 'approx' : 'estimate'
       };
+    }
+
+    // 背景查詢 OSRM 免費開源真實道路路網（每次僅針對具備精確座標的相鄰站點查詢）
+    async function requestOsrmForDay(dayNum, waypoints) {
+      // 找出所有連續具備精確座標且尚未快取的路段區間
+      const chunks = [];
+      let currentChunk = [];
+
+      for (let i = 0; i < waypoints.length; i++) {
+        const pt = waypoints[i];
+        if (!pt.isApprox && isValidOkinawaCoord(pt.lat, pt.lng)) {
+          currentChunk.push(pt);
+        } else {
+          if (currentChunk.length >= 2) chunks.push(currentChunk);
+          currentChunk = [];
+        }
+      }
+      if (currentChunk.length >= 2) chunks.push(currentChunk);
+
+      let updatedAny = false;
+      for (const chunk of chunks) {
+        // 檢查這段連續路線是否全部都已快取或已查詢中
+        const missingKeys = [];
+        for (let i = 0; i < chunk.length - 1; i++) {
+          const key = makeLegKey(chunk[i], chunk[i + 1]);
+          if (!osrmLegCache.has(key) && !osrmInFlight.has(key) && !osrmFailed.has(key)) {
+            missingKeys.push(key);
+          }
+        }
+        if (missingKeys.length === 0) continue;
+
+        missingKeys.forEach(k => osrmInFlight.add(k));
+        try {
+          const coordParam = chunk.map(p => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';');
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          const res = await fetch(
+            `https://router.project-osrm.org/route/v1/driving/${coordParam}?overview=false`,
+            { signal: controller.signal }
+          );
+          clearTimeout(timer);
+
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.code === 'Ok' && data.routes && data.routes[0] && Array.isArray(data.routes[0].legs)) {
+            const legs = data.routes[0].legs;
+            for (let i = 0; i < legs.length && i < chunk.length - 1; i++) {
+              const key = makeLegKey(chunk[i], chunk[i + 1]);
+              const distM = Number(legs[i].distance) || 0;
+              const durSec = Number(legs[i].duration) || 0;
+              // 沖繩實際路況補正：加上紅綠燈／車流係數 1.18 倍 + 3 分鐘進出緩衝
+              const roadKm = Math.round((distM / 1000) * 10) / 10;
+              const minutes = distM < 150 ? 2 : Math.max(4, Math.round((durSec / 60) * 1.18 + 3));
+              osrmLegCache.set(key, { roadKm, minutes, isApprox: false, source: 'osrm' });
+              updatedAny = true;
+            }
+          } else {
+            missingKeys.forEach(k => osrmFailed.add(k));
+          }
+        } catch (err) {
+          console.warn('OSRM 路網查詢改用本地估算:', err.message);
+          missingKeys.forEach(k => osrmFailed.add(k));
+        } finally {
+          missingKeys.forEach(k => osrmInFlight.delete(k));
+        }
+      }
+
+      if (updatedAny && state.selectedDay === dayNum) {
+        renderItinerary();
+      }
     }
 
     function formatDriveDuration(mins) {
@@ -2170,16 +2317,25 @@
       return r === 0 ? `${h} 小時` : `${h} 小時 ${r} 分`;
     }
 
-    // 解析停留時間字串（支援 1.5 小時、90 分鐘、1小時30分、45分 等）
+    // 解析停留時間字串（完整支援 半小時、1個半小時、1小時半、1.5小時、90分鐘 等）
     function parseDurationMinutes(str) {
       if (!str) return 60;
-      const s = String(str).trim().toLowerCase();
+      const s = String(str).trim().toLowerCase()
+        .replace(/一/g, '1').replace(/二|兩/g, '2').replace(/三/g, '3')
+        .replace(/四/g, '4').replace(/五/g, '5').replace(/六/g, '6');
+
+      // 處理「1個半小時」「1小時半」「半小時」
+      const halfAfterHr = s.match(/(\d+)\s*(?:個)?半\s*(?:小時|時)/) || s.match(/(\d+)\s*(?:小時|時)\s*半/);
+      if (halfAfterHr) return parseInt(halfAfterHr[1], 10) * 60 + 30;
+      if (/^半\s*(?:個)?(?:小時|時)/.test(s)) return 30;
+
       let total = 0;
-      const hrMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:小時|時|hr|hrs|h)/);
+      const hrMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:個)?(?:小時|時|hr|hrs|h)/);
       const minMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:分鐘|分|min|mins|m)/);
       if (hrMatch) total += Math.round(parseFloat(hrMatch[1]) * 60);
       if (minMatch) total += Math.round(parseFloat(minMatch[1]));
       if (total > 0) return total;
+
       const numOnly = s.match(/(\d+(?:\.\d+)?)/);
       if (numOnly) {
         const v = parseFloat(numOnly[1]);
@@ -2201,20 +2357,86 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
-    // 起點 → 最近鄰順路演算法 + 2-opt 去回頭路最佳化 → 終點（完全決定性排序）
-    function computeNearestNeighborRoute(items, startPt, endPt) {
+    // 全局最佳順路演算法：10 站以內使用 Held-Karp 動態規劃找出「起點 ➔ 全景點 ➔ 終點」最短總路徑
+    function computeOptimalFreeOrder(items, startPt, endPt) {
       const base = sortByStableOrder(items);
-      if (base.length <= 1) return base;
+      const n = base.length;
+      if (n <= 1) return base;
 
-      const remaining = base.map(item => ({ item, coords: getEffectiveCoords(item) }));
+      const pts = base.map(item => getEffectiveCoords(item));
+      const dist = (a, b) => haversineKm(a.lat, a.lng, b.lat, b.lng);
+
+      // n <= 10：精確全局最短路徑（徹底解決貪婪法忽略終點造成的繞路問題）
+      if (n <= 10) {
+        const distStart = pts.map(p => dist(startPt, p));
+        const distEnd = pts.map(p => dist(p, endPt));
+        const distMat = Array.from({ length: n }, (_, i) =>
+          Array.from({ length: n }, (_, j) => (i === j ? 0 : dist(pts[i], pts[j])))
+        );
+
+        const size = 1 << n;
+        const fullMask = size - 1;
+        const dp = new Float64Array(size * n);
+        dp.fill(Infinity);
+        const parent = new Int8Array(size * n);
+        parent.fill(-1);
+
+        for (let i = 0; i < n; i++) {
+          dp[(1 << i) * n + i] = distStart[i];
+        }
+
+        for (let mask = 1; mask <= fullMask; mask++) {
+          const baseOffset = mask * n;
+          for (let last = 0; last < n; last++) {
+            if (!(mask & (1 << last))) continue;
+            const curCost = dp[baseOffset + last];
+            if (curCost === Infinity) continue;
+
+            for (let next = 0; next < n; next++) {
+              if (mask & (1 << next)) continue;
+              const nextMask = mask | (1 << next);
+              const nextIdx = nextMask * n + next;
+              const cand = curCost + distMat[last][next];
+              if (cand < dp[nextIdx] - 1e-9) {
+                dp[nextIdx] = cand;
+                parent[nextIdx] = last;
+              }
+            }
+          }
+        }
+
+        let bestLast = 0;
+        let bestTotal = Infinity;
+        for (let i = 0; i < n; i++) {
+          const total = dp[fullMask * n + i] + distEnd[i];
+          if (total < bestTotal - 1e-9) {
+            bestTotal = total;
+            bestLast = i;
+          }
+        }
+
+        const orderIdx = [];
+        let curMask = fullMask;
+        let curNode = bestLast;
+        while (curNode !== -1) {
+          orderIdx.push(curNode);
+          const prevNode = parent[curMask * n + curNode];
+          curMask ^= (1 << curNode);
+          curNode = prevNode;
+        }
+        orderIdx.reverse();
+        return orderIdx.map(i => base[i]);
+      }
+
+      // n > 10：最近鄰 + 2-opt 順路最佳化
+      const remaining = base.map((item, idx) => ({ item, coords: pts[idx] }));
       const route = [];
       let current = startPt;
-
       while (remaining.length > 0) {
         let bestIdx = 0;
         let bestDist = Infinity;
         for (let i = 0; i < remaining.length; i++) {
-          const d = haversineKm(current.lat, current.lng, remaining[i].coords.lat, remaining[i].coords.lng);
+          const d = dist(current, remaining[i].coords);
           if (d < bestDist - 0.0001) {
             bestDist = d;
             bestIdx = i;
@@ -2225,19 +2447,17 @@
         current = chosen.coords;
       }
 
-      // 固定起點與終點進行 2-opt 順路微調，確保往終點前進不繞遠路
-      const distPts = (a, b) => haversineKm(a.lat, a.lng, b.lat, b.lng);
       let improved = true;
       let guard = 0;
-      while (improved && guard < 24) {
+      while (improved && guard < 30) {
         improved = false;
         guard++;
         for (let i = 0; i < route.length - 1; i++) {
           for (let j = i + 1; j < route.length; j++) {
             const prevPt = i === 0 ? startPt : route[i - 1].coords;
             const nextPt = j === route.length - 1 ? endPt : route[j + 1].coords;
-            const before = distPts(prevPt, route[i].coords) + distPts(route[j].coords, nextPt);
-            const after = distPts(prevPt, route[j].coords) + distPts(route[i].coords, nextPt);
+            const before = dist(prevPt, route[i].coords) + dist(route[j].coords, nextPt);
+            const after = dist(prevPt, route[j].coords) + dist(route[i].coords, nextPt);
             if (before - after > 0.05) {
               const reversed = route.slice(i, j + 1).reverse();
               route.splice(i, j - i + 1, ...reversed);
@@ -2246,8 +2466,72 @@
           }
         }
       }
-
       return route.map(r => r.item);
+    }
+
+    // 結合「固定預約時段」與「順路自動排」：確保預約餐廳／看夕陽不會被排到錯誤時段
+    function computeOptimalRouteWithLocks(items, startPt, endPt, startTimeStr) {
+      const base = sortByStableOrder(items);
+      const locked = base
+        .filter(i => i.lockTime && i.time)
+        .sort((a, b) => parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time));
+      const free = base.filter(i => !(i.lockTime && i.time));
+
+      if (locked.length === 0) return computeOptimalFreeOrder(free, startPt, endPt);
+      if (free.length === 0) return locked;
+
+      // 先算自由景點的全局順路序列，再依時間軸分配至各個固定時段前後
+      const freeOrdered = computeOptimalFreeOrder(free, startPt, endPt);
+      const buckets = Array.from({ length: locked.length + 1 }, () => []);
+      let cursorMin = parseTimeToMinutes(startTimeStr, 570);
+      let cursorPt = startPt;
+      let cursorName = '';
+      let slotIdx = 0;
+
+      for (const fItem of freeOrdered) {
+        const fCoords = getEffectiveCoords(fItem);
+        const fDur = parseDurationMinutes(fItem.duration);
+
+        while (slotIdx < locked.length) {
+          const nextLock = locked[slotIdx];
+          const lockMin = parseTimeToMinutes(nextLock.time);
+          const lCoords = getEffectiveCoords(nextLock);
+          const driveToFree = estimateDrive(cursorPt, fCoords, cursorName, fItem.name).minutes;
+          const driveFreeToLock = estimateDrive(fCoords, lCoords, fItem.name, nextLock.name).minutes;
+
+          // 若塞入這個景點後仍能準時（10 分鐘緩衝內）抵達下一個預約時段，就排在它之前
+          if (cursorMin + driveToFree + fDur + driveFreeToLock <= lockMin + 10) {
+            break;
+          }
+
+          // 否則先跳過固定預約點，將後續景點排在預約結束之後
+          const driveToLock = estimateDrive(cursorPt, lCoords, cursorName, nextLock.name).minutes;
+          cursorMin = Math.max(cursorMin + driveToLock, lockMin) + parseDurationMinutes(nextLock.duration);
+          cursorPt = lCoords;
+          cursorName = nextLock.name;
+          slotIdx++;
+        }
+
+        const driveHere = estimateDrive(cursorPt, fCoords, cursorName, fItem.name).minutes;
+        cursorMin += driveHere + fDur;
+        cursorPt = fCoords;
+        cursorName = fItem.name;
+        buckets[slotIdx].push(fItem);
+      }
+
+      // 針對每個固定時段區間內的自由景點，再次以精確前後錨點做全局順路最佳化
+      const finalRoute = [];
+      for (let k = 0; k <= locked.length; k++) {
+        if (buckets[k].length > 0) {
+          const anchorA = k === 0 ? startPt : getEffectiveCoords(locked[k - 1]);
+          const anchorB = k === locked.length ? endPt : getEffectiveCoords(locked[k]);
+          finalRoute.push(...computeOptimalFreeOrder(buckets[k], anchorA, anchorB));
+        }
+        if (k < locked.length) {
+          finalRoute.push(locked[k]);
+        }
+      }
+      return finalRoute;
     }
 
     function getOrderedDayItems(dayNum) {
@@ -2264,7 +2548,8 @@
           return String(a.id || '').localeCompare(String(b.id || ''));
         });
       }
-      return computeNearestNeighborRoute(dayItems, meta.startPoint, meta.endPoint);
+      const startTimeStr = state.dayStartTimes[dayNum] || meta.defaultStartTime;
+      return computeOptimalRouteWithLocks(dayItems, meta.startPoint, meta.endPoint, startTimeStr);
     }
 
     // 依序計算每一段的預估車程，並依上一站停留時間往後推算抵達與離開時間
@@ -2275,12 +2560,15 @@
 
       let cursorMin = startMin;
       let prevPt = { lat: meta.startPoint.lat, lng: meta.startPoint.lng, isApprox: false };
+      let prevName = meta.startPoint.name;
       let totalDriveMins = 0;
       let totalRoadKm = 0;
+      const allWaypoints = [prevPt];
 
       const stopSchedules = orderedItems.map(item => {
         const coords = getEffectiveCoords(item);
-        const leg = estimateDrive(prevPt, coords);
+        allWaypoints.push(coords);
+        const leg = estimateDrive(prevPt, coords, prevName, item.name);
         totalDriveMins += leg.minutes;
         totalRoadKm += leg.roadKm;
 
@@ -2288,16 +2576,19 @@
         const durationMins = parseDurationMinutes(item.duration);
         let arrivalMin = naturalArrivalMin;
         let timeDiffNote = '';
+        let lockedTimeStr = '';
 
         if (item.lockTime && item.time) {
           const lockedMin = parseTimeToMinutes(item.time, naturalArrivalMin);
+          lockedTimeStr = formatMinutesToTime(lockedMin);
           const diff = lockedMin - naturalArrivalMin;
           if (diff >= 10) {
-            timeDiffNote = `⏳ 提早約 ${diff} 分抵達，可彈性停留`;
+            timeDiffNote = `⏳ 推算 ${formatMinutesToTime(naturalArrivalMin)} 到（提早約 ${diff} 分，等到 ${lockedTimeStr} 開始）`;
             arrivalMin = lockedMin;
           } else if (diff <= -10) {
-            timeDiffNote = `⚠️ 依車程推算約晚 ${Math.abs(diff)} 分抵達`;
-            arrivalMin = lockedMin;
+            timeDiffNote = `⚠️ 預約 ${lockedTimeStr}，但依車程推算 ${formatMinutesToTime(naturalArrivalMin)} 才到（約晚 ${Math.abs(diff)} 分）`;
+            // 不往回倒轉時間，以實際推算抵達時間往後順延離開時間
+            arrivalMin = naturalArrivalMin;
           } else {
             arrivalMin = lockedMin;
           }
@@ -2306,6 +2597,7 @@
         const departMin = arrivalMin + durationMins;
         cursorMin = departMin;
         prevPt = coords;
+        prevName = item.name;
 
         return {
           item,
@@ -2314,14 +2606,20 @@
           departMin,
           durationMins,
           timeDiffNote,
+          lockedTimeStr,
           isApproxCoords: coords.isApprox
         };
       });
 
-      const endLeg = estimateDrive(prevPt, { lat: meta.endPoint.lat, lng: meta.endPoint.lng, isApprox: false });
+      const endPt = { lat: meta.endPoint.lat, lng: meta.endPoint.lng, isApprox: false };
+      allWaypoints.push(endPt);
+      const endLeg = estimateDrive(prevPt, endPt, prevName, meta.endPoint.name);
       totalDriveMins += endLeg.minutes;
       totalRoadKm += endLeg.roadKm;
       const endArrivalMin = cursorMin + endLeg.minutes;
+
+      const missingCoordItems = orderedItems.filter(item => getEffectiveCoords(item).isApprox && item.mapUrl);
+      const hasAnyOsrm = stopSchedules.some(s => s.leg.source === 'osrm') || endLeg.source === 'osrm';
 
       return {
         startTimeStr,
@@ -2330,9 +2628,86 @@
         endLeg,
         endArrivalMin,
         totalDriveMins,
-        totalRoadKm: Math.round(totalRoadKm * 10) / 10
+        totalRoadKm: Math.round(totalRoadKm * 10) / 10,
+        allWaypoints,
+        missingCoordItems,
+        hasAnyOsrm
       };
     }
+
+    function buildGoogleMapsDayUrl(meta, orderedItems) {
+      const origin = `${meta.startPoint.lat},${meta.startPoint.lng}`;
+      const destination = `${meta.endPoint.lat},${meta.endPoint.lng}`;
+      const base = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}&travelmode=driving`;
+      if (!orderedItems || orderedItems.length === 0) return base;
+      const waypoints = orderedItems.map(item => {
+        const c = getEffectiveCoords(item);
+        return !c.isApprox ? `${c.lat},${c.lng}` : `${item.name} Okinawa`;
+      }).join('|');
+      return `${base}&waypoints=${encodeURIComponent(waypoints)}`;
+    }
+
+    // 一鍵透過 GAS 補抓當日缺少精確座標的景點（有填 Google Maps 網址者）
+    window.backfillDayCoords = async function() {
+      const dayNum = state.selectedDay;
+      const targets = state.itinerary.filter(i => Number(i.day) === dayNum && getEffectiveCoords(i).isApprox && i.mapUrl);
+      if (targets.length === 0) {
+        showToast('✅ 本日景點都已有精確座標，或尚未填寫地圖網址');
+        return;
+      }
+      if (!state.gasUrl) {
+        showToast('⚠️ 請先於右上角「⚙️ GAS 雲端」設定解析網址');
+        openGasModal();
+        return;
+      }
+
+      showToast(`🔍 正在透過 GAS 補抓 ${targets.length} 個景點的精確座標...`);
+      let fixedCount = 0;
+      for (const item of targets) {
+        try {
+          let lat = null;
+          let lng = null;
+          const isShort = /maps\.app\.goo\.gl|goo\.gl\/maps/i.test(item.mapUrl);
+          if (!isShort) {
+            const p = parseFullGoogleMapsUrl(item.mapUrl);
+            if (isValidOkinawaCoord(p.lat, p.lng)) { lat = p.lat; lng = p.lng; }
+          } else {
+            const data = await callGasApi(state.gasUrl, item.mapUrl);
+            if (data && data.ok) {
+              if (data.expandedUrl) {
+                const p = parseFullGoogleMapsUrl(data.expandedUrl);
+                if (isValidOkinawaCoord(p.lat, p.lng)) { lat = p.lat; lng = p.lng; }
+              }
+              if (lat === null && isValidOkinawaCoord(Number(data.lat), Number(data.lng))) {
+                lat = Number(data.lat);
+                lng = Number(data.lng);
+              }
+            }
+          }
+
+          if (isValidOkinawaCoord(lat, lng)) {
+            item.lat = lat;
+            item.lng = lng;
+            const inferred = inferRegionByLat(lat);
+            if (inferred) item.region = inferred;
+            fixedCount++;
+            if (db && currentUser) {
+              await updateDoc(getPublicDoc('itinerary', item.id), { lat, lng, region: item.region });
+            } else if (gasSyncActive) {
+              await gasUpsert('itinerary', item.id, item);
+            }
+          }
+        } catch (err) {
+          console.warn('補抓座標失敗:', item.name, err.message);
+        }
+      }
+
+      lastRenderedHtml.itinerary = '';
+      renderItinerary();
+      showToast(fixedCount > 0
+        ? `✅ 已成功補齊 ${fixedCount} 個景點精確座標並重算真實車程！`
+        : '⚠️ 無法從短網址取得座標，建議點「✏️ 編輯」重新貼上展開後的完整網址');
+    };
 
     window.selectDay = function(dayNum) {
       state.selectedDay = dayNum;
@@ -2496,47 +2871,76 @@
         );
       }
 
-      const hintEl = document.getElementById('routeSortHint');
-      if (hintEl) {
-        hintEl.innerHTML = mode === 'auto'
-          ? `<span>🧭</span><span><b>順路自動排</b>：從「${escapeHtml(meta.startPoint.name.replace(/（.*）/, ''))}」出發，自動串聯順路景點至終點並推算車程與時間。</span>`
-          : `<span>✋</span><span><b>手動排序模式</b>：點擊卡片上的 <b>⬆️ / ⬇️</b> 自由微調順序（如配合餐廳預約／看夕陽），車程與時間會即時重算！</span>`;
-      }
-
       const orderedItems = getOrderedDayItems(state.selectedDay);
       const schedule = computeDaySchedule(state.selectedDay, orderedItems);
+
+      // 背景觸發 OSRM 真實道路路網查詢（不阻塞畫面，算完後自動升級為實際路網車程）
+      requestOsrmForDay(state.selectedDay, schedule.allWaypoints);
+
+      const hintEl = document.getElementById('routeSortHint');
+      if (hintEl) {
+        const gmapDayUrl = buildGoogleMapsDayUrl(meta, orderedItems);
+        const backfillBtn = schedule.missingCoordItems.length > 0
+          ? `<button type="button" onclick="backfillDayCoords()" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-cute font-bold text-[11px] shrink-0 transition-all">📍 補抓 ${schedule.missingCoordItems.length} 個座標</button>`
+          : '';
+        hintEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span>${mode === 'auto' ? '🧭' : '✋'}</span>
+              <span>${mode === 'auto'
+                ? `<b>順路自動排</b>：從「${escapeHtml(meta.startPoint.name.replace(/（.*）/, ''))}」出發，依全局最短路徑串聯至終點並${schedule.hasAnyOsrm ? '依實際路網' : '自動'}推算車程。`
+                : `<b>手動排序模式</b>：點擊卡片上的 <b>⬆️ / ⬇️</b> 自由微調順序，車程與抵達時間即時重算！`
+              }</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${backfillBtn}
+              <a href="${gmapDayUrl}" target="_blank" rel="noopener"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-ocean-100 border border-ocean-200 text-ocean-700 font-cute font-bold text-[11px] shrink-0 transition-all">
+                🗺️ Google Maps 整日路線
+              </a>
+            </div>
+          </div>
+        `;
+      }
 
       const listEl = document.getElementById('itineraryList');
       if (!listEl) return;
 
-      const renderConnector = (leg, labelPrefix = '預估車程') => `
-        <div class="flex items-center gap-2 pl-6 py-0.5">
-          <div class="w-0.5 h-6 border-l-2 border-dashed border-ocean-300"></div>
-          <div class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[11px] font-bold text-ocean-600">
-            <span>🚗 ${labelPrefix} 約 ${formatDriveDuration(leg.minutes)}</span>
-            <span class="text-slate-400">·</span>
-            <span class="text-slate-500">約 ${leg.roadKm} km</span>
-            ${leg.isApprox ? '<span class="text-[10px] text-amber-600 font-medium">(依區域估算)</span>' : ''}
+      const renderConnector = (leg, labelPrefix = '預估車程') => {
+        const sourceBadge = leg.source === 'osrm'
+          ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">🛣️ 實際路網</span>'
+          : (leg.isApprox
+              ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">📍 區域估算</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">📐 直線估算</span>');
+        return `
+          <div class="flex items-center gap-2 pl-6 py-0.5">
+            <div class="w-0.5 h-6 border-l-2 border-dashed border-ocean-300"></div>
+            <div class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[11px] font-bold text-ocean-600">
+              <span>🚗 ${labelPrefix} 約 ${formatDriveDuration(leg.minutes)}</span>
+              <span class="text-slate-400">·</span>
+              <span class="text-slate-500">約 ${leg.roadKm} km</span>
+              ${sourceBadge}
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      };
 
-      // 起點卡片（含可調整出發時間）
+      // 起點卡片（可調整每日出發時間）
       const startCardHtml = `
-        <div class="rounded-2xl bg-gradient-to-r from-emerald-50 to-sky-50 border-2 border-emerald-200 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="rounded-2xl bg-gradient-to-r from-emerald-50 to-sky-50 border-2 border-emerald-200 p-3.5 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-full bg-emerald-500 text-white font-cute font-black text-sm flex items-center justify-center shrink-0 shadow-xs">🚩</div>
+            <span class="w-8 h-8 rounded-xl bg-emerald-500 text-white font-cute font-black text-xs flex items-center justify-center shrink-0 shadow-xs">起點</span>
             <div class="min-w-0">
-              <div class="text-[10px] font-bold text-emerald-700">${meta.label} 出發起點</div>
+              <div class="text-[11px] font-bold text-emerald-700">當日出發地點</div>
               <div class="font-cute font-black text-sm text-ocean-700 truncate">${escapeHtml(meta.startPoint.name)}</div>
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-ocean-700">
-              <span class="text-[11px] text-emerald-700">出發</span>
-              <input type="time" value="${escapeHtml(schedule.startTimeStr)}"
+            <label class="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-white px-2.5 py-1 rounded-xl border border-emerald-200">
+              <span>🕒 出發</span>
+              <input type="time" value="${schedule.startTimeStr}"
                 onchange="updateDayStartTime(${state.selectedDay}, this.value)"
-                class="font-cute font-black text-ocean-700 text-xs bg-transparent focus:outline-none cursor-pointer" />
+                class="font-cute font-black text-ocean-700 text-xs focus:outline-none cursor-pointer" />
             </label>
             <a href="${meta.startPoint.mapUrl}" target="_blank" rel="noopener"
               class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 font-cute font-bold text-xs">
@@ -2546,99 +2950,111 @@
         </div>
       `;
 
+      // 中間景點清單卡片
       let middleHtml = '';
       if (schedule.stopSchedules.length === 0) {
         middleHtml = `
-          ${renderConnector(schedule.endLeg, '直達終點')}
-          <div class="sketch-card p-6 text-center space-y-2">
+          <div class="sketch-dashed bg-white/70 p-6 text-center space-y-1.5 my-2">
             <div class="text-3xl">🗺️</div>
-            <div class="font-cute font-black text-ocean-700">${meta.label} 尚未安排中間景點</div>
-            <p class="text-xs text-slate-500">點擊上方「＋ 新增行程」，或從右側「打卡口袋名單」一鍵加入，系統會自動排順路並推算抵達時間！</p>
+            <div class="font-cute font-black text-sm text-ocean-700">${meta.label} 尚未安排任何景點</div>
+            <div class="text-xs text-slate-500">點擊上方「＋ 新增行程」，或從右側「打卡口袋名單」一鍵加入！</div>
           </div>
         `;
       } else {
-        const totalCount = schedule.stopSchedules.length;
-        middleHtml = schedule.stopSchedules.map((entry, idx) => {
-          const { item, leg, arrivalMin, departMin, timeDiffNote, isApproxCoords } = entry;
+        middleHtml = schedule.stopSchedules.map((s, idx) => {
+          const item = s.item;
           const reg = REGIONS[item.region] || REGIONS.south;
-          const arrStr = formatMinutesToTime(arrivalMin);
-          const depStr = formatMinutesToTime(departMin);
+          const arrStr = formatMinutesToTime(s.arrivalMin);
+          const depStr = formatMinutesToTime(s.departMin);
           const isFirst = idx === 0;
-          const isLast = idx === totalCount - 1;
+          const isLast = idx === schedule.stopSchedules.length - 1;
 
           return `
-            ${renderConnector(leg)}
-            <div class="sketch-card sketch-card-hover p-4 flex gap-3 items-start">
-              <div class="flex flex-col items-center shrink-0 w-14">
-                <div class="w-8 h-8 rounded-full bg-ocean-500 text-white font-cute font-black text-sm flex items-center justify-center shadow-sm">
-                  ${idx + 1}
+            ${renderConnector(s.leg, '預估車程')}
+            <div class="sketch-card p-3.5 sm:p-4 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <span class="w-7 h-7 rounded-xl bg-ocean-500 text-white font-cute font-black text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                    ${idx + 1}
+                  </span>
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded-lg bg-ocean-100 text-ocean-700 font-cute font-black text-xs">
+                        ⏰ ${arrStr} – ${depStr}
+                      </span>
+                      ${item.lockTime
+                        ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold">🔒 固定預約</span>'
+                        : '<span class="text-[10px] font-bold text-slate-400">自動推算</span>'
+                      }
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${reg.badge}">${reg.label}</span>
+                      ${s.isApproxCoords ? '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-600 text-[10px] font-bold border border-amber-200">無精確座標</span>' : ''}
+                    </div>
+                    <h4 class="font-cute font-black text-base text-ocean-700 break-words">${escapeHtml(item.name)}</h4>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span>⏱️ 預計停留：<b>${escapeHtml(item.duration || '1 小時')}</b></span>
+                      ${item.note ? `<span>📝 ${escapeHtml(item.note)}</span>` : ''}
+                    </div>
+                    ${s.timeDiffNote ? `
+                      <div class="text-[11px] font-bold px-2.5 py-1 rounded-xl ${s.timeDiffNote.startsWith('⚠️') ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
+                        ${escapeHtml(s.timeDiffNote)}
+                      </div>
+                    ` : ''}
+                  </div>
                 </div>
-                <span class="text-xs font-cute font-black text-ocean-600 mt-1.5 leading-none">
-                  ${item.lockTime ? '🔒' : ''}${arrStr}
-                </span>
-                <span class="text-[10px] font-bold text-slate-400 mt-0.5 leading-none">↓ ${depStr}</span>
+
+                <!-- 操作按鈕（手動上下移動 / 編輯 / 刪除） -->
+                <div class="flex items-center gap-1 shrink-0">
+                  ${mode === 'manual' ? `
+                    <button type="button" onclick="moveItineraryItem('${item.id}', -1)" ${isFirst ? 'disabled' : ''} title="往上移動"
+                      class="px-2 py-1 rounded-lg text-xs font-bold border transition-all ${isFirst ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed' : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border-indigo-200'}">
+                      ⬆️
+                    </button>
+                    <button type="button" onclick="moveItineraryItem('${item.id}', 1)" ${isLast ? 'disabled' : ''} title="往下移動"
+                      class="px-2 py-1 rounded-lg text-xs font-bold border transition-all ${isLast ? 'bg-slate-50 text-slate-300 border-slate-100 cursor-not-allowed' : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border-indigo-200'}">
+                      ⬇️
+                    </button>
+                  ` : ''}
+                  <button type="button" onclick="openItineraryModal('${item.id}')" title="編輯行程"
+                    class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">
+                    ✏️
+                  </button>
+                  <button type="button" onclick="deleteItineraryItem('${item.id}')" title="刪除行程"
+                    class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-500 text-xs font-bold">
+                    ✕
+                  </button>
+                </div>
               </div>
 
-              <div class="flex-1 min-w-0 space-y-1.5">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <h4 class="font-cute font-black text-base text-ocean-700 break-words">${escapeHtml(item.name)}</h4>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${reg.badge}">${reg.label}</span>
-                    ${item.duration ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">⏱️ ${escapeHtml(item.duration)}</span>` : ''}
-                    ${isApproxCoords ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200" title="尚未取得精確經緯度，車程依區域估算">📍 區域座標</span>` : ''}
-                  </div>
-                  ${mode === 'manual' ? `
-                    <div class="flex items-center gap-1 shrink-0">
-                      <button type="button" onclick="moveItineraryItem('${item.id}', -1)" ${isFirst ? 'disabled' : ''} title="往上移動"
-                        class="w-7 h-7 rounded-lg border font-bold text-xs flex items-center justify-center transition-all ${
-                          isFirst ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed' : 'bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700 active:scale-95'
-                        }">⬆️</button>
-                      <button type="button" onclick="moveItineraryItem('${item.id}', 1)" ${isLast ? 'disabled' : ''} title="往下移動"
-                        class="w-7 h-7 rounded-lg border font-bold text-xs flex items-center justify-center transition-all ${
-                          isLast ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed' : 'bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700 active:scale-95'
-                        }">⬇️</button>
-                    </div>
-                  ` : ''}
+              ${item.mapUrl ? `
+                <div class="pt-1.5 border-t border-ocean-50 flex justify-end">
+                  <a href="${escapeHtml(item.mapUrl)}" target="_blank" rel="noopener"
+                    class="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-ocean-50 hover:bg-ocean-100 text-ocean-600 font-cute font-bold text-xs transition-all">
+                    📍 開啟 Google 地圖導航
+                  </a>
                 </div>
-                ${timeDiffNote ? `<div class="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-0.5 inline-block">${escapeHtml(timeDiffNote)}</div>` : ''}
-                ${item.note ? `<p class="text-xs text-slate-500 leading-relaxed">📝 ${escapeHtml(item.note)}</p>` : ''}
-                <div class="flex flex-wrap items-center gap-2 pt-1">
-                  ${item.mapUrl ? `
-                    <a href="${escapeHtml(item.mapUrl)}" target="_blank" rel="noopener"
-                      class="px-2.5 py-1 rounded-lg bg-ocean-50 hover:bg-ocean-100 text-ocean-600 font-cute font-bold text-xs transition-all">
-                      📍 地圖導航
-                    </a>
-                  ` : ''}
-                  <button onclick="openItineraryModal('${item.id}')"
-                    class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition-all">
-                    ✏️ 編輯
-                  </button>
-                  <button onclick="deleteItineraryItem('${item.id}')"
-                    class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-all">
-                    🗑️ 刪除
-                  </button>
-                </div>
-              </div>
+              ` : ''}
             </div>
           `;
-        }).join('') + renderConnector(schedule.endLeg, '前往終點');
+        }).join('');
       }
 
-      // 終點抵達卡片（當晚飯店 / 還車機場 + 整日總車程統計）
+      // 終點卡片（當晚住宿 / 機場，顯示預計抵達時間與全日總車程）
       const endCardHtml = `
-        <div class="rounded-2xl bg-gradient-to-r from-indigo-50 to-ocean-50 border-2 border-indigo-200 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        ${renderConnector(schedule.endLeg, '前往終點')}
+        <div class="rounded-2xl bg-gradient-to-r from-indigo-50 to-ocean-50 border-2 border-indigo-200 p-3.5 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-full bg-indigo-500 text-white font-cute font-black text-sm flex items-center justify-center shrink-0 shadow-xs">🏁</div>
+            <span class="w-8 h-8 rounded-xl bg-indigo-500 text-white font-cute font-black text-xs flex items-center justify-center shrink-0 shadow-xs">終點</span>
             <div class="min-w-0">
-              <div class="text-[10px] font-bold text-indigo-600">終點 · 預計 ${formatMinutesToTime(schedule.endArrivalMin)} 抵達</div>
+              <div class="text-[11px] font-bold text-indigo-600">
+                預計 <b>${formatMinutesToTime(schedule.endArrivalMin)}</b> 抵達 · 全日總車程約 ${formatDriveDuration(schedule.totalDriveMins)}（${schedule.totalRoadKm} km）
+              </div>
               <div class="font-cute font-black text-sm text-ocean-700 truncate">${escapeHtml(meta.endPoint.name)}</div>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="px-2.5 py-1 rounded-xl bg-white border border-indigo-200 text-[11px] font-bold text-indigo-700">
-              🚗 總車程約 ${formatDriveDuration(schedule.totalDriveMins)}（${schedule.totalRoadKm} km）
-            </span>
-          </div>
+          <a href="${meta.endPoint.mapUrl}" target="_blank" rel="noopener"
+            class="px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 font-cute font-bold text-xs shrink-0">
+            📍 終點導航
+          </a>
         </div>
       `;
 
@@ -2648,6 +3064,22 @@
         listEl.innerHTML = fullHtml;
       }
     }
+
+    window.onItinTimeInputChange = function() {
+      const lockCb = document.getElementById('itinLockTime');
+      if (lockCb && !lockCb.checked) {
+        lockCb.checked = true;
+        window.onItinLockToggle();
+      }
+    };
+
+    window.onItinLockToggle = function() {
+      const lockCb = document.getElementById('itinLockTime');
+      const timeInput = document.getElementById('itinTime');
+      if (timeInput && lockCb) {
+        timeInput.classList.toggle('opacity-50', !lockCb.checked);
+      }
+    };
 
     window.openItineraryModal = function(editId = '') {
       document.getElementById('itinEditId').value = editId;
@@ -2680,74 +3112,79 @@
         document.getElementById('itinLat').value = '';
         document.getElementById('itinLng').value = '';
       }
+      window.onItinLockToggle();
       document.getElementById('itineraryModal').classList.remove('hidden');
     };
 
     window.saveItineraryItem = async function(e) {
       e.preventDefault();
-      const editId = document.getElementById('itinEditId').value;
-      const latRaw = document.getElementById('itinLat').value;
-      const lngRaw = document.getElementById('itinLng').value;
-      const targetDay = Number(document.getElementById('itinDay').value);
+      const editId = document.getElementById('itinEditId').value.trim();
+      const day = Number(document.getElementById('itinDay').value) || state.selectedDay;
+      const name = document.getElementById('itinName').value.trim();
+      if (!name) return;
 
-      const existingItem = editId ? state.itinerary.find(i => i.id === editId) : null;
-      const dayItems = state.itinerary.filter(i => Number(i.day) === targetDay);
-      const nextManualOrder = existingItem && existingItem.manualOrder !== undefined
-        ? existingItem.manualOrder
-        : dayItems.reduce((mx, i) => Math.max(mx, Number(i.manualOrder ?? -1)), -1) + 1;
+      const latRaw = document.getElementById('itinLat').value.trim();
+      const lngRaw = document.getElementById('itinLng').value.trim();
+      const lat = latRaw !== '' && !isNaN(parseFloat(latRaw)) ? parseFloat(latRaw) : null;
+      const lng = lngRaw !== '' && !isNaN(parseFloat(lngRaw)) ? parseFloat(lngRaw) : null;
 
+      const dayItems = state.itinerary.filter(i => Number(i.day) === day);
+      const nextManualOrder = dayItems.reduce((mx, i) => Math.max(mx, Number(i.manualOrder ?? -1)), -1) + 1;
+
+      const existing = editId ? state.itinerary.find(i => i.id === editId) : null;
       const payload = {
-        day: targetDay,
-        time: document.getElementById('itinTime').value,
+        day,
+        time: document.getElementById('itinTime').value || '10:00',
         lockTime: document.getElementById('itinLockTime').checked,
-        name: document.getElementById('itinName').value.trim(),
-        duration: document.getElementById('itinDuration').value.trim(),
-        region: document.getElementById('itinRegion').value,
+        name,
+        duration: document.getElementById('itinDuration').value.trim() || '1 小時',
+        region: document.getElementById('itinRegion').value || 'south',
         mapUrl: document.getElementById('itinMapUrl').value.trim(),
         note: document.getElementById('itinNote').value.trim(),
-        lat: latRaw !== '' ? parseFloat(latRaw) : null,
-        lng: lngRaw !== '' ? parseFloat(lngRaw) : null,
-        manualOrder: nextManualOrder,
-        updatedAt: Date.now()
+        lat,
+        lng,
+        manualOrder: (existing && Number(existing.day) === day && existing.manualOrder !== undefined)
+          ? existing.manualOrder
+          : nextManualOrder,
+        createdAt: existing?.createdAt || Date.now()
       };
 
-      state.selectedDay = payload.day;
       closeModal('itineraryModal');
+      state.selectedDay = day;
       lastRenderedHtml.itinerary = '';
 
-      if (db && currentUser) {
-        try {
-          if (editId) {
+      if (editId) {
+        if (db && currentUser) {
+          try {
             await updateDoc(getPublicDoc('itinerary', editId), payload);
-            showToast('✅ 行程已更新並重算車程與時間！');
-          } else {
-            await addDoc(getPublicCol('itinerary'), { ...payload, createdAt: Date.now() });
-            showToast('✅ 已加入行程並自動計算順路與時間！');
+            showToast('✏️ 已更新行程並重新計算車程！');
+          } catch (err) {
+            console.error(err);
+            showToast('⚠️ 更新失敗，請稍後再試');
           }
-        } catch (err) {
-          console.error(err);
-          showToast('⚠️ 儲存失敗，請稍後再試');
+        } else {
+          state.itinerary = state.itinerary.map(i => i.id === editId ? { id: editId, ...payload } : i);
+          renderItinerary();
+          if (gasSyncActive) await gasUpsert('itinerary', editId, { id: editId, ...payload });
+          showToast('✏️ 已更新行程並重新計算車程！');
         }
       } else {
-        if (editId) {
-          let merged = null;
-          state.itinerary = state.itinerary.map(i => {
-            if (i.id === editId) {
-              merged = { ...i, ...payload };
-              return merged;
-            }
-            return i;
-          });
-          renderItinerary();
-          if (gasSyncActive && merged) await gasUpsert('itinerary', editId, merged);
+        if (db && currentUser) {
+          try {
+            await addDoc(getPublicCol('itinerary'), payload);
+            showToast(`🗓️ 已加入 Day ${day} 並自動更新路線時間！`);
+          } catch (err) {
+            console.error(err);
+            showToast('⚠️ 新增失敗，請稍後再試');
+          }
         } else {
           const newId = 'itin-' + Date.now();
-          const newItem = { id: newId, ...payload, createdAt: Date.now() };
+          const newItem = { id: newId, ...payload };
           state.itinerary.push(newItem);
           renderItinerary();
           if (gasSyncActive) await gasUpsert('itinerary', newId, newItem);
+          showToast(gasSyncActive ? `🗓️ 已加入 Day ${day} 並同步至雲端！` : `🗓️ 已加入 Day ${day} 行程！`);
         }
-        showToast(gasSyncActive ? '✅ 已同步至雲端並重算車程與時間！' : '✅ 已加入行程並自動計算順路與時間！');
       }
     };
 
@@ -2981,7 +3418,17 @@
       document.querySelectorAll('.exp-split-cb').forEach(cb => cb.checked = true);
     };
 
+    // 取得裝置本地當日日期（YYYY-MM-DD），避免跨時區日期偏移
+    function getTodayLocalDate() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
     window.openExpenseModal = function() {
+      document.getElementById('expDate').value = getTodayLocalDate();
       document.getElementById('expTitle').value = '';
       document.getElementById('expAmount').value = '';
       document.getElementById('expCategory').value = '餐飲';
