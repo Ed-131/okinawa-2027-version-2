@@ -176,7 +176,7 @@
 
         <!-- 旅伴標籤 -->
         <div class="flex flex-col sm:items-end gap-1.5">
-          <span class="text-[11px] font-bold text-blue-100">同行旅伴（可即時共編）</span>
+          <span class="text-[11px] font-bold text-blue-100">同行旅伴</span>
           <div id="bannerCompanions" class="flex flex-wrap gap-1.5"></div>
         </div>
       </div>
@@ -437,14 +437,14 @@
               <span>📅</span><span>Day 1 行程</span>
             </h3>
             <div class="flex flex-wrap items-center gap-1.5">
-              <!-- 交通方向自動排序控制 -->
-              <button onclick="setDayRouteDirection('northbound')" id="btnDirNorth"
+              <!-- 排序模式切換（自動順路排 / 手動排序） -->
+              <button onclick="setDaySortMode('auto')" id="btnModeAuto"
                 class="px-2.5 py-1.5 rounded-xl text-xs font-cute font-bold border transition-all">
-                🧭 由南往北排
+                🧭 順路自動排
               </button>
-              <button onclick="setDayRouteDirection('southbound')" id="btnDirSouth"
+              <button onclick="setDaySortMode('manual')" id="btnModeManual"
                 class="px-2.5 py-1.5 rounded-xl text-xs font-cute font-bold border transition-all">
-                🧭 由北往南排
+                ✋ 手動排序
               </button>
               <button onclick="openItineraryModal()"
                 class="px-3.5 py-1.5 rounded-xl bg-ocean-500 hover:bg-ocean-600 text-white font-cute font-bold text-xs shadow-sm transition-all">
@@ -455,11 +455,11 @@
 
           <!-- 排序說明小條 -->
           <div id="routeSortHint" class="text-[11px] font-bold text-ocean-600 bg-ocean-50 border border-ocean-100 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
-            <span>🚗</span><span>新增行程後會自動依沖繩緯度與區域方向排序，避免走回頭路！</span>
+            <span>🚗</span><span>依當日起點至當晚飯店自動計算順路路線、預估車程與抵達時間！</span>
           </div>
 
-          <!-- 當日行程清單 -->
-          <div id="itineraryList" class="space-y-3"></div>
+          <!-- 當日行程清單（含起點、車程連接線、景點卡片、終點飯店） -->
+          <div id="itineraryList" class="space-y-2.5"></div>
         </div>
 
         <!-- 右側（5欄）：打卡口袋名單 -->
@@ -670,11 +670,16 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">預計時間 *</label>
-            <input type="time" id="itinTime" value="10:00" required
+            <label class="block text-xs font-bold text-slate-600 mb-1">指定時間（選填固定）</label>
+            <input type="time" id="itinTime" value="10:00"
               class="w-full px-3 py-2 rounded-xl border-2 border-ocean-200 text-sm font-bold text-ocean-700" />
           </div>
         </div>
+
+        <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-ocean-50/80 border border-ocean-100 cursor-pointer text-xs font-bold text-ocean-700">
+          <input type="checkbox" id="itinLockTime" class="w-4 h-4 accent-ocean-500 rounded" />
+          <span>🔒 固定此時段（如餐廳預約／看夕陽，不跟隨上一站自動推算）</span>
+        </label>
 
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">景點名稱 *</label>
@@ -705,7 +710,7 @@
         </div>
 
         <button type="submit" class="w-full py-3 rounded-2xl bg-ocean-500 hover:bg-ocean-600 text-white font-cute font-black text-sm shadow-md transition-all">
-          💾 儲存並自動依方向排序
+          💾 儲存行程並更新路線時間
         </button>
       </form>
     </div>
@@ -972,40 +977,90 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================
-    // 1. 靜態旅程設定與常數
+    // 1. 靜態旅程設定與常數（含每日起點／終點經緯度與預設出發時間）
     // =========================================================
     const DAYS_META = [
       {
         day: 1, date: '2027/01/15', weekday: '五', label: 'Day 1',
-        defaultDir: 'northbound',
+        defaultStartTime: '13:30',
+        startPoint: {
+          name: 'Okinawa BGA Car Rental（取車出發）',
+          lat: 26.2121, lng: 127.6763,
+          mapUrl: 'https://maps.app.goo.gl/Mz2wuvqhLqSoqY797'
+        },
+        endPoint: {
+          name: '沖繩北谷麗嘉皇家度假酒店',
+          lat: 26.3168, lng: 127.7573,
+          mapUrl: 'https://maps.app.goo.gl/SToeaEuKSXpiZyq59'
+        },
         hotel: '沖繩北谷麗嘉皇家度假酒店',
         hotelArea: '中部・北谷町',
         hotelMap: 'https://maps.app.goo.gl/SToeaEuKSXpiZyq59'
       },
       {
         day: 2, date: '2027/01/16', weekday: '六', label: 'Day 2',
-        defaultDir: 'northbound',
+        defaultStartTime: '09:30',
+        startPoint: {
+          name: '沖繩北谷麗嘉皇家度假酒店（出發）',
+          lat: 26.3168, lng: 127.7573,
+          mapUrl: 'https://maps.app.goo.gl/SToeaEuKSXpiZyq59'
+        },
+        endPoint: {
+          name: '古宇利島四季度假村（Four Seasons Resort Kouri）',
+          lat: 26.6962, lng: 128.0176,
+          mapUrl: 'https://maps.app.goo.gl/XZoUNMB7k8HShzncA'
+        },
         hotel: '古宇利島四季度假村（Four Seasons Resort Kouri）',
         hotelArea: '北部・古宇利島',
         hotelMap: 'https://maps.app.goo.gl/XZoUNMB7k8HShzncA'
       },
       {
         day: 3, date: '2027/01/17', weekday: '日', label: 'Day 3',
-        defaultDir: 'southbound',
+        defaultStartTime: '09:30',
+        startPoint: {
+          name: '古宇利島四季度假村（出發）',
+          lat: 26.6962, lng: 128.0176,
+          mapUrl: 'https://maps.app.goo.gl/XZoUNMB7k8HShzncA'
+        },
+        endPoint: {
+          name: '東急STAY沖繩那霸',
+          lat: 26.2055, lng: 127.6789,
+          mapUrl: 'https://maps.app.goo.gl/BfigPbaUDGUreAqG7'
+        },
         hotel: '東急STAY沖繩那霸',
         hotelArea: '南部・那霸壺川',
         hotelMap: 'https://maps.app.goo.gl/BfigPbaUDGUreAqG7'
       },
       {
         day: 4, date: '2027/01/18', weekday: '一', label: 'Day 4',
-        defaultDir: 'southbound',
+        defaultStartTime: '09:30',
+        startPoint: {
+          name: '東急STAY沖繩那霸（出發）',
+          lat: 26.2055, lng: 127.6789,
+          mapUrl: 'https://maps.app.goo.gl/BfigPbaUDGUreAqG7'
+        },
+        endPoint: {
+          name: '東急STAY沖繩那霸',
+          lat: 26.2055, lng: 127.6789,
+          mapUrl: 'https://maps.app.goo.gl/BfigPbaUDGUreAqG7'
+        },
         hotel: '東急STAY沖繩那霸',
         hotelArea: '南部・那霸壺川',
         hotelMap: 'https://maps.app.goo.gl/BfigPbaUDGUreAqG7'
       },
       {
         day: 5, date: '2027/01/19', weekday: '二', label: 'Day 5',
-        defaultDir: 'southbound',
+        defaultStartTime: '09:30',
+        startPoint: {
+          name: '東急STAY沖繩那霸（出發）',
+          lat: 26.2055, lng: 127.6789,
+          mapUrl: 'https://maps.app.goo.gl/BfigPbaUDGUreAqG7'
+        },
+        endPoint: {
+          name: 'Okinawa BGA 還車 / 那霸機場（16:50 MM929）',
+          lat: 26.2121, lng: 127.6763,
+          mapUrl: 'https://maps.app.goo.gl/Mz2wuvqhLqSoqY797'
+        },
         hotel: '溫暖的家 ✈️ (16:50 MM929 返台)',
         hotelArea: '那霸機場',
         hotelMap: 'https://maps.app.goo.gl/Mz2wuvqhLqSoqY797'
@@ -1013,9 +1068,9 @@
     ];
 
     const REGIONS = {
-      south:   { label: '南部那霸',       badge: 'bg-sky-100 text-sky-700 border-sky-200',     fallbackLat: 26.212 },
-      central: { label: '中部北谷／恩納', badge: 'bg-blue-100 text-blue-700 border-blue-200',   fallbackLat: 26.350 },
-      north:   { label: '北部名護／古宇利島', badge: 'bg-teal-100 text-teal-700 border-teal-200', fallbackLat: 26.640 }
+      south:   { label: '南部那霸',           badge: 'bg-sky-100 text-sky-700 border-sky-200',     fallbackLat: 26.2124, fallbackLng: 127.6809 },
+      central: { label: '中部北谷／恩納',     badge: 'bg-blue-100 text-blue-700 border-blue-200',   fallbackLat: 26.3800, fallbackLng: 127.7750 },
+      north:   { label: '北部名護／古宇利島', badge: 'bg-teal-100 text-teal-700 border-teal-200', fallbackLat: 26.6150, fallbackLng: 127.9750 }
     };
 
     const CATEGORY_COLORS = {
@@ -1060,12 +1115,19 @@
       companions: ['旅伴A', '旅伴B', '旅伴C', '旅伴D'],
       exchangeRate: 0.215,
       gasUrl: initialGasUrl,
-      dayDirections: {
-        1: 'northbound',
-        2: 'northbound',
-        3: 'southbound',
-        4: 'southbound',
-        5: 'southbound'
+      daySortModes: {
+        1: 'auto',
+        2: 'auto',
+        3: 'auto',
+        4: 'auto',
+        5: 'auto'
+      },
+      dayStartTimes: {
+        1: '13:30',
+        2: '09:30',
+        3: '09:30',
+        4: '09:30',
+        5: '09:30'
       },
       itinerary: [],
       spots: [],
@@ -1080,6 +1142,28 @@
     let gasSyncActive = false;
     let gasPollTimer = null;
     let packingSeeded = false;
+    let lastGasSnapshot = '';
+    let lastGasSectionSnapshots = { settings: '', itinerary: '', spots: '', expenses: '', packing: '' };
+    let lastRenderedHtml = { itinerary: '', spots: '' };
+    let gasWritePending = 0;
+    let lastLocalWriteAt = 0;
+
+    // 依建立時間與 ID 穩定排序，避免雲端回傳順序變動造成清單跳動
+    function sortByStableOrder(list) {
+      return [...list].sort((a, b) => {
+        const diff = (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+        if (diff !== 0) return diff;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
+    }
+
+    // 將物件鍵值排序後序列化，確保快照比對不受伺服器鍵值順序影響
+    function canonicalStringify(val) {
+      if (val === null || typeof val !== 'object') return JSON.stringify(val);
+      if (Array.isArray(val)) return '[' + val.map(canonicalStringify).join(',') + ']';
+      const keys = Object.keys(val).sort();
+      return '{' + keys.map(k => JSON.stringify(k) + ':' + canonicalStringify(val[k])).join(',') + '}';
+    }
 
     // =========================================================
     // 3. Firebase 雲端即時同步初始化（含 GAS / 本機模式備援）
@@ -1145,10 +1229,7 @@
           currentUser = cred.user;
         }
 
-        const badge = document.getElementById('syncBadge');
-        if (badge) badge.textContent = '☁️ 雲端即時共編中';
-
-        // 監聽共用設定（旅伴名稱、匯率、排序方向、GAS 網址）
+        // 監聽共用設定（旅伴名稱、匯率、排序模式、出發時間、GAS 網址）
         onSnapshot(getPublicDoc('settings', 'tripSettings'), (snap) => {
           if (snap.exists()) {
             const data = snap.data();
@@ -1158,8 +1239,11 @@
             if (typeof data.exchangeRate === 'number' && data.exchangeRate > 0) {
               state.exchangeRate = data.exchangeRate;
             }
-            if (data.dayDirections && typeof data.dayDirections === 'object') {
-              state.dayDirections = { ...state.dayDirections, ...data.dayDirections };
+            if (data.daySortModes && typeof data.daySortModes === 'object') {
+              state.daySortModes = { ...state.daySortModes, ...data.daySortModes };
+            }
+            if (data.dayStartTimes && typeof data.dayStartTimes === 'object') {
+              state.dayStartTimes = { ...state.dayStartTimes, ...data.dayStartTimes };
             }
             if (typeof data.gasUrl === 'string' && data.gasUrl.startsWith('https://script.google.com/')) {
               state.gasUrl = data.gasUrl;
@@ -1171,13 +1255,13 @@
 
         // 監聽每日行程
         onSnapshot(getPublicCol('itinerary'), (snap) => {
-          state.itinerary = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          state.itinerary = sortByStableOrder(snap.docs.map(d => ({ id: d.id, ...d.data() })));
           renderItinerary();
         }, (err) => console.warn('itinerary snapshot error:', err));
 
         // 監聽打卡口袋名單
         onSnapshot(getPublicCol('spots'), (snap) => {
-          state.spots = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          state.spots = sortByStableOrder(snap.docs.map(d => ({ id: d.id, ...d.data() })));
           renderSpots();
         }, (err) => console.warn('spots snapshot error:', err));
 
@@ -1465,6 +1549,11 @@
 
     async function loadFromGas(silent = false) {
       if (!state.gasUrl) return false;
+      const pollStartedAt = Date.now();
+      // 背景自動輪詢時，若剛送出或正在寫入則先略過，避免舊資料蓋過剛修改的順序或項目
+      if (silent && (gasWritePending > 0 || pollStartedAt - lastLocalWriteAt < 6000)) {
+        return false;
+      }
       try {
         const data = await callGasJsonp(state.gasUrl, { action: 'load' });
         if (!data || !data.ok) {
@@ -1473,23 +1562,63 @@
           }
           return false;
         }
-        if (data.settings) {
-          if (Array.isArray(data.settings.companions) && data.settings.companions.length === 4) {
-            state.companions = data.settings.companions;
+
+        // 若背景請求飛行期間使用者有新操作，直接捨棄這筆過期回應，防止清單跳回舊順序
+        if (silent && (gasWritePending > 0 || lastLocalWriteAt > pollStartedAt || Date.now() - lastLocalWriteAt < 6000)) {
+          return false;
+        }
+
+        const normalized = {
+          settings: data.settings || {},
+          itinerary: Array.isArray(data.itinerary) ? sortByStableOrder(data.itinerary) : [],
+          spots: Array.isArray(data.spots) ? sortByStableOrder(data.spots) : [],
+          expenses: Array.isArray(data.expenses) ? sortByStableOrder(data.expenses) : [],
+          packing: Array.isArray(data.packing) ? sortByStableOrder(data.packing) : []
+        };
+
+        // 使用鍵值正規化快照比對，若資料無變動則完全不重繪 DOM
+        const snapshot = canonicalStringify(normalized);
+        if (silent && snapshot === lastGasSnapshot) {
+          return true;
+        }
+        lastGasSnapshot = snapshot;
+
+        const nextSec = {
+          settings: canonicalStringify(normalized.settings),
+          itinerary: canonicalStringify(normalized.itinerary),
+          spots: canonicalStringify(normalized.spots),
+          expenses: canonicalStringify(normalized.expenses),
+          packing: canonicalStringify(normalized.packing)
+        };
+        const changed = {
+          settings: !silent || nextSec.settings !== lastGasSectionSnapshots.settings,
+          itinerary: !silent || nextSec.itinerary !== lastGasSectionSnapshots.itinerary,
+          spots: !silent || nextSec.spots !== lastGasSectionSnapshots.spots,
+          expenses: !silent || nextSec.expenses !== lastGasSectionSnapshots.expenses,
+          packing: !silent || nextSec.packing !== lastGasSectionSnapshots.packing
+        };
+        lastGasSectionSnapshots = nextSec;
+
+        if (normalized.settings) {
+          if (Array.isArray(normalized.settings.companions) && normalized.settings.companions.length === 4) {
+            state.companions = normalized.settings.companions;
           }
-          if (typeof data.settings.exchangeRate === 'number' && data.settings.exchangeRate > 0) {
-            state.exchangeRate = data.settings.exchangeRate;
+          if (typeof normalized.settings.exchangeRate === 'number' && normalized.settings.exchangeRate > 0) {
+            state.exchangeRate = normalized.settings.exchangeRate;
           }
-          if (data.settings.dayDirections && typeof data.settings.dayDirections === 'object') {
-            state.dayDirections = { ...state.dayDirections, ...data.settings.dayDirections };
+          if (normalized.settings.daySortModes && typeof normalized.settings.daySortModes === 'object') {
+            state.daySortModes = { ...state.daySortModes, ...normalized.settings.daySortModes };
+          }
+          if (normalized.settings.dayStartTimes && typeof normalized.settings.dayStartTimes === 'object') {
+            state.dayStartTimes = { ...state.dayStartTimes, ...normalized.settings.dayStartTimes };
           }
         }
-        state.itinerary = Array.isArray(data.itinerary) ? data.itinerary : [];
-        state.spots = Array.isArray(data.spots) ? data.spots : [];
-        state.expenses = Array.isArray(data.expenses) ? data.expenses : [];
+        state.itinerary = normalized.itinerary;
+        state.spots = normalized.spots;
+        state.expenses = normalized.expenses;
 
-        if (Array.isArray(data.packing) && data.packing.length > 0) {
-          state.packing = data.packing;
+        if (normalized.packing.length > 0) {
+          state.packing = normalized.packing;
         } else if (!packingSeeded) {
           packingSeeded = true;
           state.packing = [];
@@ -1500,7 +1629,16 @@
             callGasJsonp(state.gasUrl, { action: 'upsert', col: 'packing', id, data: JSON.stringify(item) }).catch(() => {});
           }
         }
-        renderAll();
+
+        // 只重繪實際有資料變動的區塊，避免畫面閃爍與跳動
+        if (changed.settings) {
+          renderBannerCompanions();
+          updateGasStatusIndicator();
+        }
+        if (changed.itinerary || changed.settings) renderItinerary();
+        if (changed.spots) renderSpots();
+        if (changed.expenses || changed.settings) renderExpenses();
+        if (changed.packing) renderPacking();
         return true;
       } catch (err) {
         console.warn('GAS 同步讀取失敗:', err.message);
@@ -1511,6 +1649,8 @@
 
     async function gasUpsert(col, id, obj) {
       if (!gasSyncActive || !state.gasUrl) return;
+      gasWritePending++;
+      lastLocalWriteAt = Date.now();
       try {
         await callGasJsonp(state.gasUrl, {
           action: 'upsert',
@@ -1521,25 +1661,38 @@
       } catch (err) {
         console.error('GAS upsert error:', err);
         showToast('⚠️ 雲端寫入失敗，請檢查 GAS 部署版本');
+      } finally {
+        lastLocalWriteAt = Date.now();
+        gasWritePending = Math.max(0, gasWritePending - 1);
       }
     }
 
     async function gasDelete(col, id) {
       if (!gasSyncActive || !state.gasUrl) return;
+      gasWritePending++;
+      lastLocalWriteAt = Date.now();
       try {
         await callGasJsonp(state.gasUrl, { action: 'delete', col, id });
       } catch (err) {
         console.error('GAS delete error:', err);
         showToast('⚠️ 雲端刪除失敗');
+      } finally {
+        lastLocalWriteAt = Date.now();
+        gasWritePending = Math.max(0, gasWritePending - 1);
       }
     }
 
     async function gasSaveSettings(patch) {
       if (!gasSyncActive || !state.gasUrl) return;
+      gasWritePending++;
+      lastLocalWriteAt = Date.now();
       try {
         await callGasJsonp(state.gasUrl, { action: 'saveSettings', data: JSON.stringify(patch) });
       } catch (err) {
         console.error('GAS settings error:', err);
+      } finally {
+        lastLocalWriteAt = Date.now();
+        gasWritePending = Math.max(0, gasWritePending - 1);
       }
     }
 
@@ -1962,31 +2115,322 @@
     };
 
     // =========================================================
-    // 7. 每日行程 & 交通方向自動排序
+    // 7. 每日行程：起點→最近鄰順路→終點、預估車程、時間推算與手動排序
     // =========================================================
-    function getEffectiveLat(item) {
-      if (typeof item.lat === 'number' && !isNaN(item.lat)) return item.lat;
-      if (item.lat && !isNaN(parseFloat(item.lat))) return parseFloat(item.lat);
-      return REGIONS[item.region]?.fallbackLat || 26.212;
+    function getEffectiveCoords(item) {
+      const lat = (typeof item.lat === 'number' && !isNaN(item.lat))
+        ? item.lat
+        : (item.lat !== null && item.lat !== undefined && item.lat !== '' && !isNaN(parseFloat(item.lat)) ? parseFloat(item.lat) : null);
+      const lng = (typeof item.lng === 'number' && !isNaN(item.lng))
+        ? item.lng
+        : (item.lng !== null && item.lng !== undefined && item.lng !== '' && !isNaN(parseFloat(item.lng)) ? parseFloat(item.lng) : null);
+
+      if (lat !== null && lng !== null) {
+        return { lat, lng, isApprox: false };
+      }
+      const reg = REGIONS[item.region] || REGIONS.south;
+      return { lat: reg.fallbackLat, lng: reg.fallbackLng, isApprox: true };
+    }
+
+    // Haversine 球面直線距離（公里）
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // 依沖繩道路係數與路段均速估算行車距離與分鐘數
+    function estimateDrive(ptA, ptB) {
+      const straightKm = haversineKm(ptA.lat, ptA.lng, ptB.lat, ptB.lng);
+      const isApprox = Boolean(ptA.isApprox || ptB.isApprox);
+      if (straightKm < 0.15) {
+        return { roadKm: 0.1, minutes: 2, isApprox };
+      }
+      const roadKm = straightKm * 1.32;
+      let speedKmh = 35;
+      if (roadKm <= 5) speedKmh = 22;
+      else if (roadKm > 20) speedKmh = 48;
+      const minutes = Math.max(5, Math.round((roadKm / speedKmh) * 60));
+      return {
+        roadKm: Math.round(roadKm * 10) / 10,
+        minutes,
+        isApprox
+      };
+    }
+
+    function formatDriveDuration(mins) {
+      const m = Math.max(0, Math.round(mins));
+      if (m < 60) return `${m} 分鐘`;
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return r === 0 ? `${h} 小時` : `${h} 小時 ${r} 分`;
+    }
+
+    // 解析停留時間字串（支援 1.5 小時、90 分鐘、1小時30分、45分 等）
+    function parseDurationMinutes(str) {
+      if (!str) return 60;
+      const s = String(str).trim().toLowerCase();
+      let total = 0;
+      const hrMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:小時|時|hr|hrs|h)/);
+      const minMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:分鐘|分|min|mins|m)/);
+      if (hrMatch) total += Math.round(parseFloat(hrMatch[1]) * 60);
+      if (minMatch) total += Math.round(parseFloat(minMatch[1]));
+      if (total > 0) return total;
+      const numOnly = s.match(/(\d+(?:\.\d+)?)/);
+      if (numOnly) {
+        const v = parseFloat(numOnly[1]);
+        return v <= 8 ? Math.round(v * 60) : Math.round(v);
+      }
+      return 60;
+    }
+
+    function parseTimeToMinutes(hhmm, fallback = 570) {
+      if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return fallback;
+      const [h, m] = hhmm.split(':').map(Number);
+      return (h * 60) + m;
+    }
+
+    function formatMinutesToTime(totalMins) {
+      const normalized = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+      const h = Math.floor(normalized / 60);
+      const m = normalized % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // 起點 → 最近鄰順路演算法 + 2-opt 去回頭路最佳化 → 終點（完全決定性排序）
+    function computeNearestNeighborRoute(items, startPt, endPt) {
+      const base = sortByStableOrder(items);
+      if (base.length <= 1) return base;
+
+      const remaining = base.map(item => ({ item, coords: getEffectiveCoords(item) }));
+      const route = [];
+      let current = startPt;
+
+      while (remaining.length > 0) {
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < remaining.length; i++) {
+          const d = haversineKm(current.lat, current.lng, remaining[i].coords.lat, remaining[i].coords.lng);
+          if (d < bestDist - 0.0001) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        const chosen = remaining.splice(bestIdx, 1)[0];
+        route.push(chosen);
+        current = chosen.coords;
+      }
+
+      // 固定起點與終點進行 2-opt 順路微調，確保往終點前進不繞遠路
+      const distPts = (a, b) => haversineKm(a.lat, a.lng, b.lat, b.lng);
+      let improved = true;
+      let guard = 0;
+      while (improved && guard < 24) {
+        improved = false;
+        guard++;
+        for (let i = 0; i < route.length - 1; i++) {
+          for (let j = i + 1; j < route.length; j++) {
+            const prevPt = i === 0 ? startPt : route[i - 1].coords;
+            const nextPt = j === route.length - 1 ? endPt : route[j + 1].coords;
+            const before = distPts(prevPt, route[i].coords) + distPts(route[j].coords, nextPt);
+            const after = distPts(prevPt, route[j].coords) + distPts(route[i].coords, nextPt);
+            if (before - after > 0.05) {
+              const reversed = route.slice(i, j + 1).reverse();
+              route.splice(i, j - i + 1, ...reversed);
+              improved = true;
+            }
+          }
+        }
+      }
+
+      return route.map(r => r.item);
+    }
+
+    function getOrderedDayItems(dayNum) {
+      const meta = DAYS_META.find(d => d.day === dayNum) || DAYS_META[0];
+      const mode = state.daySortModes[dayNum] || 'auto';
+      const dayItems = state.itinerary.filter(i => Number(i.day) === dayNum);
+      if (mode === 'manual') {
+        return [...dayItems].sort((a, b) => {
+          const oa = (a.manualOrder !== undefined && a.manualOrder !== null && !isNaN(Number(a.manualOrder))) ? Number(a.manualOrder) : 999999;
+          const ob = (b.manualOrder !== undefined && b.manualOrder !== null && !isNaN(Number(b.manualOrder))) ? Number(b.manualOrder) : 999999;
+          if (oa !== ob) return oa - ob;
+          const diff = (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+          if (diff !== 0) return diff;
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+      }
+      return computeNearestNeighborRoute(dayItems, meta.startPoint, meta.endPoint);
+    }
+
+    // 依序計算每一段的預估車程，並依上一站停留時間往後推算抵達與離開時間
+    function computeDaySchedule(dayNum, orderedItems) {
+      const meta = DAYS_META.find(d => d.day === dayNum) || DAYS_META[0];
+      const startTimeStr = state.dayStartTimes[dayNum] || meta.defaultStartTime;
+      const startMin = parseTimeToMinutes(startTimeStr, 570);
+
+      let cursorMin = startMin;
+      let prevPt = { lat: meta.startPoint.lat, lng: meta.startPoint.lng, isApprox: false };
+      let totalDriveMins = 0;
+      let totalRoadKm = 0;
+
+      const stopSchedules = orderedItems.map(item => {
+        const coords = getEffectiveCoords(item);
+        const leg = estimateDrive(prevPt, coords);
+        totalDriveMins += leg.minutes;
+        totalRoadKm += leg.roadKm;
+
+        const naturalArrivalMin = cursorMin + leg.minutes;
+        const durationMins = parseDurationMinutes(item.duration);
+        let arrivalMin = naturalArrivalMin;
+        let timeDiffNote = '';
+
+        if (item.lockTime && item.time) {
+          const lockedMin = parseTimeToMinutes(item.time, naturalArrivalMin);
+          const diff = lockedMin - naturalArrivalMin;
+          if (diff >= 10) {
+            timeDiffNote = `⏳ 提早約 ${diff} 分抵達，可彈性停留`;
+            arrivalMin = lockedMin;
+          } else if (diff <= -10) {
+            timeDiffNote = `⚠️ 依車程推算約晚 ${Math.abs(diff)} 分抵達`;
+            arrivalMin = lockedMin;
+          } else {
+            arrivalMin = lockedMin;
+          }
+        }
+
+        const departMin = arrivalMin + durationMins;
+        cursorMin = departMin;
+        prevPt = coords;
+
+        return {
+          item,
+          leg,
+          arrivalMin,
+          departMin,
+          durationMins,
+          timeDiffNote,
+          isApproxCoords: coords.isApprox
+        };
+      });
+
+      const endLeg = estimateDrive(prevPt, { lat: meta.endPoint.lat, lng: meta.endPoint.lng, isApprox: false });
+      totalDriveMins += endLeg.minutes;
+      totalRoadKm += endLeg.roadKm;
+      const endArrivalMin = cursorMin + endLeg.minutes;
+
+      return {
+        startTimeStr,
+        startMin,
+        stopSchedules,
+        endLeg,
+        endArrivalMin,
+        totalDriveMins,
+        totalRoadKm: Math.round(totalRoadKm * 10) / 10
+      };
     }
 
     window.selectDay = function(dayNum) {
       state.selectedDay = dayNum;
+      lastRenderedHtml.itinerary = '';
       renderItinerary();
+      lastRenderedHtml.spots = '';
       renderSpots();
     };
 
-    window.setDayRouteDirection = async function(dir) {
-      state.dayDirections[state.selectedDay] = dir;
+    window.updateDayStartTime = async function(dayNum, timeStr) {
+      if (!timeStr) return;
+      state.dayStartTimes[dayNum] = timeStr;
+      lastRenderedHtml.itinerary = '';
       renderItinerary();
-      showToast(dir === 'northbound' ? '🧭 已切換為「由南往北」自動順路排序' : '🧭 已切換為「由北往南」自動順路排序');
 
       if (db && currentUser) {
         try {
-          await setDoc(getPublicDoc('settings', 'tripSettings'), { dayDirections: state.dayDirections }, { merge: true });
+          await setDoc(getPublicDoc('settings', 'tripSettings'), { dayStartTimes: state.dayStartTimes }, { merge: true });
         } catch (e) { console.error(e); }
       } else if (gasSyncActive && state.gasUrl) {
-        await gasSaveSettings({ dayDirections: state.dayDirections });
+        await gasSaveSettings({ dayStartTimes: state.dayStartTimes });
+      }
+    };
+
+    window.setDaySortMode = async function(mode) {
+      const dayNum = state.selectedDay;
+      const prevMode = state.daySortModes[dayNum] || 'auto';
+      if (prevMode === mode) return;
+
+      // 從自動順路切換到手動模式時，將當下順路結果鎖定為初始 manualOrder，畫面不跳動
+      let updatesToSync = [];
+      if (mode === 'manual') {
+        const currentOrdered = getOrderedDayItems(dayNum);
+        currentOrdered.forEach((item, idx) => {
+          if (item.manualOrder !== idx) {
+            item.manualOrder = idx;
+            updatesToSync.push({ ...item });
+          }
+        });
+      }
+
+      state.daySortModes[dayNum] = mode;
+      lastRenderedHtml.itinerary = '';
+      renderItinerary();
+      showToast(mode === 'auto'
+        ? '🧭 已切換為「順路自動排」（起點 ➔ 最近鄰 ➔ 終點）'
+        : '✋ 已切換為「手動排序模式」，可用 ⬆️ / ⬇️ 微調順序！');
+
+      if (db && currentUser) {
+        try {
+          await setDoc(getPublicDoc('settings', 'tripSettings'), { daySortModes: state.daySortModes }, { merge: true });
+          for (const item of updatesToSync) {
+            await updateDoc(getPublicDoc('itinerary', item.id), { manualOrder: item.manualOrder });
+          }
+        } catch (e) { console.error(e); }
+      } else if (gasSyncActive && state.gasUrl) {
+        await gasSaveSettings({ daySortModes: state.daySortModes });
+        for (const item of updatesToSync) {
+          await gasUpsert('itinerary', item.id, item);
+        }
+      }
+    };
+
+    // 手動排序模式：上移 / 下移單一景點並即時重算時間
+    window.moveItineraryItem = async function(id, delta) {
+      const dayNum = state.selectedDay;
+      if ((state.daySortModes[dayNum] || 'auto') !== 'manual') return;
+
+      const ordered = getOrderedDayItems(dayNum);
+      const idx = ordered.findIndex(i => i.id === id);
+      const targetIdx = idx + delta;
+      if (idx < 0 || targetIdx < 0 || targetIdx >= ordered.length) return;
+
+      // 重新建立連續索引並交換兩個位置
+      const swapped = [...ordered];
+      [swapped[idx], swapped[targetIdx]] = [swapped[targetIdx], swapped[idx]];
+
+      const changedItems = [];
+      swapped.forEach((item, orderIdx) => {
+        if (item.manualOrder !== orderIdx) {
+          item.manualOrder = orderIdx;
+          changedItems.push({ ...item });
+        }
+      });
+
+      lastRenderedHtml.itinerary = '';
+      renderItinerary();
+
+      if (db && currentUser) {
+        try {
+          for (const item of changedItems) {
+            await updateDoc(getPublicDoc('itinerary', item.id), { manualOrder: item.manualOrder });
+          }
+        } catch (err) { console.error(err); }
+      } else if (gasSyncActive && state.gasUrl) {
+        for (const item of changedItems) {
+          await gasUpsert('itinerary', item.id, item);
+        }
       }
     };
 
@@ -2017,7 +2461,7 @@
       renderDayTabs();
 
       const meta = DAYS_META.find(d => d.day === state.selectedDay) || DAYS_META[0];
-      const dir = state.dayDirections[state.selectedDay] || meta.defaultDir;
+      const mode = state.daySortModes[state.selectedDay] || 'auto';
 
       // 當晚住宿提示條
       const hotelBanner = document.getElementById('dayHotelBanner');
@@ -2040,82 +2484,169 @@
       const titleEl = document.getElementById('currentDayTitle');
       if (titleEl) titleEl.innerHTML = `<span>📅</span><span>${meta.label} 行程（${meta.date.slice(5)}）</span>`;
 
-      // 更新方向按鈕樣式
-      const btnN = document.getElementById('btnDirNorth');
-      const btnS = document.getElementById('btnDirSouth');
-      if (btnN && btnS) {
-        btnN.className = 'px-2.5 py-1.5 rounded-xl text-xs font-cute font-bold border transition-all ' + (
-          dir === 'northbound' ? 'bg-teal-500 text-white border-teal-500 shadow-sm' : 'bg-white text-slate-600 border-ocean-200 hover:bg-ocean-50'
+      // 更新排序模式按鈕樣式與說明條
+      const btnAuto = document.getElementById('btnModeAuto');
+      const btnManual = document.getElementById('btnModeManual');
+      if (btnAuto && btnManual) {
+        btnAuto.className = 'px-2.5 py-1.5 rounded-xl text-xs font-cute font-bold border transition-all ' + (
+          mode === 'auto' ? 'bg-teal-500 text-white border-teal-500 shadow-sm' : 'bg-white text-slate-600 border-ocean-200 hover:bg-ocean-50'
         );
-        btnS.className = 'px-2.5 py-1.5 rounded-xl text-xs font-cute font-bold border transition-all ' + (
-          dir === 'southbound' ? 'bg-indigo-500 text-white border-indigo-500 shadow-sm' : 'bg-white text-slate-600 border-ocean-200 hover:bg-ocean-50'
+        btnManual.className = 'px-2.5 py-1.5 rounded-xl text-xs font-cute font-bold border transition-all ' + (
+          mode === 'manual' ? 'bg-indigo-500 text-white border-indigo-500 shadow-sm' : 'bg-white text-slate-600 border-ocean-200 hover:bg-ocean-50'
         );
       }
 
-      // 篩選並依交通方向（緯度）自動排序
-      const items = state.itinerary
-        .filter(i => Number(i.day) === state.selectedDay)
-        .sort((a, b) => {
-          const latA = getEffectiveLat(a);
-          const latB = getEffectiveLat(b);
-          if (Math.abs(latA - latB) > 0.002) {
-            return dir === 'northbound' ? (latA - latB) : (latB - latA);
-          }
-          return (a.time || '').localeCompare(b.time || '');
-        });
+      const hintEl = document.getElementById('routeSortHint');
+      if (hintEl) {
+        hintEl.innerHTML = mode === 'auto'
+          ? `<span>🧭</span><span><b>順路自動排</b>：從「${escapeHtml(meta.startPoint.name.replace(/（.*）/, ''))}」出發，自動串聯順路景點至終點並推算車程與時間。</span>`
+          : `<span>✋</span><span><b>手動排序模式</b>：點擊卡片上的 <b>⬆️ / ⬇️</b> 自由微調順序（如配合餐廳預約／看夕陽），車程與時間會即時重算！</span>`;
+      }
+
+      const orderedItems = getOrderedDayItems(state.selectedDay);
+      const schedule = computeDaySchedule(state.selectedDay, orderedItems);
 
       const listEl = document.getElementById('itineraryList');
       if (!listEl) return;
 
-      if (items.length === 0) {
-        listEl.innerHTML = `
-          <div class="sketch-card p-8 text-center space-y-2">
-            <div class="text-4xl">🗺️</div>
-            <div class="font-cute font-black text-ocean-700">${meta.label} 尚未安排行程</div>
-            <p class="text-xs text-slate-500">點擊上方「＋ 新增行程」，或從右側「打卡口袋名單」一鍵加入！</p>
+      const renderConnector = (leg, labelPrefix = '預估車程') => `
+        <div class="flex items-center gap-2 pl-6 py-0.5">
+          <div class="w-0.5 h-6 border-l-2 border-dashed border-ocean-300"></div>
+          <div class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[11px] font-bold text-ocean-600">
+            <span>🚗 ${labelPrefix} 約 ${formatDriveDuration(leg.minutes)}</span>
+            <span class="text-slate-400">·</span>
+            <span class="text-slate-500">約 ${leg.roadKm} km</span>
+            ${leg.isApprox ? '<span class="text-[10px] text-amber-600 font-medium">(依區域估算)</span>' : ''}
+          </div>
+        </div>
+      `;
+
+      // 起點卡片（含可調整出發時間）
+      const startCardHtml = `
+        <div class="rounded-2xl bg-gradient-to-r from-emerald-50 to-sky-50 border-2 border-emerald-200 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-emerald-500 text-white font-cute font-black text-sm flex items-center justify-center shrink-0 shadow-xs">🚩</div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold text-emerald-700">${meta.label} 出發起點</div>
+              <div class="font-cute font-black text-sm text-ocean-700 truncate">${escapeHtml(meta.startPoint.name)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-emerald-200 text-xs font-bold text-ocean-700">
+              <span class="text-[11px] text-emerald-700">出發</span>
+              <input type="time" value="${escapeHtml(schedule.startTimeStr)}"
+                onchange="updateDayStartTime(${state.selectedDay}, this.value)"
+                class="font-cute font-black text-ocean-700 text-xs bg-transparent focus:outline-none cursor-pointer" />
+            </label>
+            <a href="${meta.startPoint.mapUrl}" target="_blank" rel="noopener"
+              class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-700 font-cute font-bold text-xs">
+              📍
+            </a>
+          </div>
+        </div>
+      `;
+
+      let middleHtml = '';
+      if (schedule.stopSchedules.length === 0) {
+        middleHtml = `
+          ${renderConnector(schedule.endLeg, '直達終點')}
+          <div class="sketch-card p-6 text-center space-y-2">
+            <div class="text-3xl">🗺️</div>
+            <div class="font-cute font-black text-ocean-700">${meta.label} 尚未安排中間景點</div>
+            <p class="text-xs text-slate-500">點擊上方「＋ 新增行程」，或從右側「打卡口袋名單」一鍵加入，系統會自動排順路並推算抵達時間！</p>
           </div>
         `;
-        return;
+      } else {
+        const totalCount = schedule.stopSchedules.length;
+        middleHtml = schedule.stopSchedules.map((entry, idx) => {
+          const { item, leg, arrivalMin, departMin, timeDiffNote, isApproxCoords } = entry;
+          const reg = REGIONS[item.region] || REGIONS.south;
+          const arrStr = formatMinutesToTime(arrivalMin);
+          const depStr = formatMinutesToTime(departMin);
+          const isFirst = idx === 0;
+          const isLast = idx === totalCount - 1;
+
+          return `
+            ${renderConnector(leg)}
+            <div class="sketch-card sketch-card-hover p-4 flex gap-3 items-start">
+              <div class="flex flex-col items-center shrink-0 w-14">
+                <div class="w-8 h-8 rounded-full bg-ocean-500 text-white font-cute font-black text-sm flex items-center justify-center shadow-sm">
+                  ${idx + 1}
+                </div>
+                <span class="text-xs font-cute font-black text-ocean-600 mt-1.5 leading-none">
+                  ${item.lockTime ? '🔒' : ''}${arrStr}
+                </span>
+                <span class="text-[10px] font-bold text-slate-400 mt-0.5 leading-none">↓ ${depStr}</span>
+              </div>
+
+              <div class="flex-1 min-w-0 space-y-1.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <h4 class="font-cute font-black text-base text-ocean-700 break-words">${escapeHtml(item.name)}</h4>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${reg.badge}">${reg.label}</span>
+                    ${item.duration ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">⏱️ ${escapeHtml(item.duration)}</span>` : ''}
+                    ${isApproxCoords ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200" title="尚未取得精確經緯度，車程依區域估算">📍 區域座標</span>` : ''}
+                  </div>
+                  ${mode === 'manual' ? `
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" onclick="moveItineraryItem('${item.id}', -1)" ${isFirst ? 'disabled' : ''} title="往上移動"
+                        class="w-7 h-7 rounded-lg border font-bold text-xs flex items-center justify-center transition-all ${
+                          isFirst ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed' : 'bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700 active:scale-95'
+                        }">⬆️</button>
+                      <button type="button" onclick="moveItineraryItem('${item.id}', 1)" ${isLast ? 'disabled' : ''} title="往下移動"
+                        class="w-7 h-7 rounded-lg border font-bold text-xs flex items-center justify-center transition-all ${
+                          isLast ? 'bg-slate-50 border-slate-100 text-slate-300 cursor-not-allowed' : 'bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700 active:scale-95'
+                        }">⬇️</button>
+                    </div>
+                  ` : ''}
+                </div>
+                ${timeDiffNote ? `<div class="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-0.5 inline-block">${escapeHtml(timeDiffNote)}</div>` : ''}
+                ${item.note ? `<p class="text-xs text-slate-500 leading-relaxed">📝 ${escapeHtml(item.note)}</p>` : ''}
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  ${item.mapUrl ? `
+                    <a href="${escapeHtml(item.mapUrl)}" target="_blank" rel="noopener"
+                      class="px-2.5 py-1 rounded-lg bg-ocean-50 hover:bg-ocean-100 text-ocean-600 font-cute font-bold text-xs transition-all">
+                      📍 地圖導航
+                    </a>
+                  ` : ''}
+                  <button onclick="openItineraryModal('${item.id}')"
+                    class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition-all">
+                    ✏️ 編輯
+                  </button>
+                  <button onclick="deleteItineraryItem('${item.id}')"
+                    class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-all">
+                    🗑️ 刪除
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') + renderConnector(schedule.endLeg, '前往終點');
       }
 
-      listEl.innerHTML = items.map((item, idx) => {
-        const reg = REGIONS[item.region] || REGIONS.south;
-        return `
-          <div class="sketch-card sketch-card-hover p-4 flex gap-3.5 items-start">
-            <div class="flex flex-col items-center shrink-0">
-              <div class="w-8 h-8 rounded-full bg-ocean-500 text-white font-cute font-black text-sm flex items-center justify-center shadow-sm">
-                ${idx + 1}
-              </div>
-              <span class="text-xs font-cute font-black text-ocean-600 mt-1">${escapeHtml(item.time || '--:--')}</span>
-            </div>
-
-            <div class="flex-1 min-w-0 space-y-1.5">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <h4 class="font-cute font-black text-base text-ocean-700 break-words">${escapeHtml(item.name)}</h4>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${reg.badge}">${reg.label}</span>
-                ${item.duration ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">⏱️ ${escapeHtml(item.duration)}</span>` : ''}
-              </div>
-              ${item.note ? `<p class="text-xs text-slate-500 leading-relaxed">📝 ${escapeHtml(item.note)}</p>` : ''}
-              <div class="flex flex-wrap items-center gap-2 pt-1">
-                ${item.mapUrl ? `
-                  <a href="${escapeHtml(item.mapUrl)}" target="_blank" rel="noopener"
-                    class="px-2.5 py-1 rounded-lg bg-ocean-50 hover:bg-ocean-100 text-ocean-600 font-cute font-bold text-xs transition-all">
-                    📍 地圖導航
-                  </a>
-                ` : ''}
-                <button onclick="openItineraryModal('${item.id}')"
-                  class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs transition-all">
-                  ✏️ 編輯
-                </button>
-                <button onclick="deleteItineraryItem('${item.id}')"
-                  class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-all">
-                  🗑️ 刪除
-                </button>
-              </div>
+      // 終點抵達卡片（當晚飯店 / 還車機場 + 整日總車程統計）
+      const endCardHtml = `
+        <div class="rounded-2xl bg-gradient-to-r from-indigo-50 to-ocean-50 border-2 border-indigo-200 p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-full bg-indigo-500 text-white font-cute font-black text-sm flex items-center justify-center shrink-0 shadow-xs">🏁</div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold text-indigo-600">終點 · 預計 ${formatMinutesToTime(schedule.endArrivalMin)} 抵達</div>
+              <div class="font-cute font-black text-sm text-ocean-700 truncate">${escapeHtml(meta.endPoint.name)}</div>
             </div>
           </div>
-        `;
-      }).join('');
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="px-2.5 py-1 rounded-xl bg-white border border-indigo-200 text-[11px] font-bold text-indigo-700">
+              🚗 總車程約 ${formatDriveDuration(schedule.totalDriveMins)}（${schedule.totalRoadKm} km）
+            </span>
+          </div>
+        </div>
+      `;
+
+      const fullHtml = startCardHtml + middleHtml + endCardHtml;
+      if (lastRenderedHtml.itinerary !== fullHtml) {
+        lastRenderedHtml.itinerary = fullHtml;
+        listEl.innerHTML = fullHtml;
+      }
     }
 
     window.openItineraryModal = function(editId = '') {
@@ -2128,6 +2659,7 @@
         document.getElementById('itinModalTitle').textContent = '✏️ 編輯行程';
         document.getElementById('itinDay').value = item.day || state.selectedDay;
         document.getElementById('itinTime').value = item.time || '10:00';
+        document.getElementById('itinLockTime').checked = Boolean(item.lockTime);
         document.getElementById('itinName').value = item.name || '';
         document.getElementById('itinDuration').value = item.duration || '';
         document.getElementById('itinRegion').value = item.region || 'south';
@@ -2139,6 +2671,7 @@
         document.getElementById('itinModalTitle').textContent = '🗓️ 新增每日行程';
         document.getElementById('itinDay').value = state.selectedDay;
         document.getElementById('itinTime').value = '10:00';
+        document.getElementById('itinLockTime').checked = false;
         document.getElementById('itinName').value = '';
         document.getElementById('itinDuration').value = '1.5 小時';
         document.getElementById('itinRegion').value = 'south';
@@ -2155,10 +2688,18 @@
       const editId = document.getElementById('itinEditId').value;
       const latRaw = document.getElementById('itinLat').value;
       const lngRaw = document.getElementById('itinLng').value;
+      const targetDay = Number(document.getElementById('itinDay').value);
+
+      const existingItem = editId ? state.itinerary.find(i => i.id === editId) : null;
+      const dayItems = state.itinerary.filter(i => Number(i.day) === targetDay);
+      const nextManualOrder = existingItem && existingItem.manualOrder !== undefined
+        ? existingItem.manualOrder
+        : dayItems.reduce((mx, i) => Math.max(mx, Number(i.manualOrder ?? -1)), -1) + 1;
 
       const payload = {
-        day: Number(document.getElementById('itinDay').value),
+        day: targetDay,
         time: document.getElementById('itinTime').value,
+        lockTime: document.getElementById('itinLockTime').checked,
         name: document.getElementById('itinName').value.trim(),
         duration: document.getElementById('itinDuration').value.trim(),
         region: document.getElementById('itinRegion').value,
@@ -2166,20 +2707,22 @@
         note: document.getElementById('itinNote').value.trim(),
         lat: latRaw !== '' ? parseFloat(latRaw) : null,
         lng: lngRaw !== '' ? parseFloat(lngRaw) : null,
+        manualOrder: nextManualOrder,
         updatedAt: Date.now()
       };
 
       state.selectedDay = payload.day;
       closeModal('itineraryModal');
+      lastRenderedHtml.itinerary = '';
 
       if (db && currentUser) {
         try {
           if (editId) {
             await updateDoc(getPublicDoc('itinerary', editId), payload);
-            showToast('✅ 行程已更新並重新排序！');
+            showToast('✅ 行程已更新並重算車程與時間！');
           } else {
             await addDoc(getPublicCol('itinerary'), { ...payload, createdAt: Date.now() });
-            showToast('✅ 已加入行程並依方向自動排序！');
+            showToast('✅ 已加入行程並自動計算順路與時間！');
           }
         } catch (err) {
           console.error(err);
@@ -2187,20 +2730,29 @@
         }
       } else {
         if (editId) {
-          state.itinerary = state.itinerary.map(i => i.id === editId ? { ...i, ...payload } : i);
-          if (gasSyncActive) await gasUpsert('itinerary', editId, { ...payload, id: editId });
+          let merged = null;
+          state.itinerary = state.itinerary.map(i => {
+            if (i.id === editId) {
+              merged = { ...i, ...payload };
+              return merged;
+            }
+            return i;
+          });
+          renderItinerary();
+          if (gasSyncActive && merged) await gasUpsert('itinerary', editId, merged);
         } else {
           const newId = 'itin-' + Date.now();
           const newItem = { id: newId, ...payload, createdAt: Date.now() };
           state.itinerary.push(newItem);
+          renderItinerary();
           if (gasSyncActive) await gasUpsert('itinerary', newId, newItem);
         }
-        renderItinerary();
-        showToast(gasSyncActive ? '✅ 已同步至雲端並依方向自動排序！' : '✅ 已加入行程並依方向自動排序！');
+        showToast(gasSyncActive ? '✅ 已同步至雲端並重算車程與時間！' : '✅ 已加入行程並自動計算順路與時間！');
       }
     };
 
     window.deleteItineraryItem = async function(id) {
+      lastRenderedHtml.itinerary = '';
       if (db && currentUser) {
         try {
           await deleteDoc(getPublicDoc('itinerary', id));
@@ -2249,46 +2801,55 @@
       const listEl = document.getElementById('spotsList');
       if (!listEl) return;
 
-      const filtered = state.spots.filter(s => state.regionFilter === 'all' || s.region === state.regionFilter);
+      const prevScrollTop = listEl.scrollTop;
+      const filtered = sortByStableOrder(
+        state.spots.filter(s => state.regionFilter === 'all' || s.region === state.regionFilter)
+      );
+      let newSpotsHtml = '';
       if (filtered.length === 0) {
-        listEl.innerHTML = `
+        newSpotsHtml = `
           <div class="sketch-dashed p-6 text-center text-xs text-slate-500 space-y-1">
             <div class="text-2xl">📌</div>
             <div>目前沒有口袋景點，點右上角「＋ 存景點」貼上 Google Maps 網址吧！</div>
           </div>
         `;
-        return;
+      } else {
+        newSpotsHtml = filtered.map(spot => {
+          const reg = REGIONS[spot.region] || REGIONS.south;
+          return `
+            <div class="p-3 rounded-2xl bg-ocean-50/60 border border-ocean-100 hover:border-ocean-300 transition-all space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-cute font-black text-sm text-ocean-700 break-words">${escapeHtml(spot.name)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${reg.badge}">${reg.label}</span>
+                  </div>
+                  ${spot.note ? `<p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(spot.note)}</p>` : ''}
+                </div>
+                <button onclick="deletePocketSpot('${spot.id}')" title="刪除口袋名單"
+                  class="text-slate-400 hover:text-rose-500 text-xs font-bold shrink-0 px-1">✕</button>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 pt-1">
+                ${spot.mapUrl ? `
+                  <a href="${escapeHtml(spot.mapUrl)}" target="_blank" rel="noopener"
+                    class="text-[11px] font-bold text-ocean-600 hover:underline">📍 查看地圖</a>
+                ` : '<span></span>'}
+                <button onclick="addSpotToCurrentDay('${spot.id}')"
+                  class="px-3 py-1 rounded-xl bg-ocean-500 hover:bg-ocean-600 text-white font-cute font-bold text-xs shadow-xs transition-all">
+                  ＋ 加入 Day ${state.selectedDay}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
       }
 
-      listEl.innerHTML = filtered.map(spot => {
-        const reg = REGIONS[spot.region] || REGIONS.south;
-        return `
-          <div class="p-3 rounded-2xl bg-ocean-50/60 border border-ocean-100 hover:border-ocean-300 transition-all space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-cute font-black text-sm text-ocean-700 break-words">${escapeHtml(spot.name)}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${reg.badge}">${reg.label}</span>
-                </div>
-                ${spot.note ? `<p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(spot.note)}</p>` : ''}
-              </div>
-              <button onclick="deletePocketSpot('${spot.id}')" title="刪除口袋名單"
-                class="text-slate-400 hover:text-rose-500 text-xs font-bold shrink-0 px-1">✕</button>
-            </div>
-
-            <div class="flex items-center justify-between gap-2 pt-1">
-              ${spot.mapUrl ? `
-                <a href="${escapeHtml(spot.mapUrl)}" target="_blank" rel="noopener"
-                  class="text-[11px] font-bold text-ocean-600 hover:underline">📍 查看地圖</a>
-              ` : '<span></span>'}
-              <button onclick="addSpotToCurrentDay('${spot.id}')"
-                class="px-3 py-1 rounded-xl bg-ocean-500 hover:bg-ocean-600 text-white font-cute font-bold text-xs shadow-xs transition-all">
-                ＋ 加入 Day ${state.selectedDay}
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
+      if (lastRenderedHtml.spots !== newSpotsHtml) {
+        lastRenderedHtml.spots = newSpotsHtml;
+        listEl.innerHTML = newSpotsHtml;
+        listEl.scrollTop = prevScrollTop;
+      }
     }
 
     window.openSpotModal = function() {
@@ -2352,9 +2913,13 @@
       const spot = state.spots.find(s => s.id === spotId);
       if (!spot) return;
 
+      const dayItems = state.itinerary.filter(i => Number(i.day) === state.selectedDay);
+      const nextManualOrder = dayItems.reduce((mx, i) => Math.max(mx, Number(i.manualOrder ?? -1)), -1) + 1;
+
       const payload = {
         day: state.selectedDay,
         time: '11:00',
+        lockTime: false,
         name: spot.name,
         duration: spot.duration || '1 小時',
         region: spot.region || 'south',
@@ -2362,13 +2927,15 @@
         note: spot.note || '',
         lat: spot.lat ?? null,
         lng: spot.lng ?? null,
+        manualOrder: nextManualOrder,
         createdAt: Date.now()
       };
 
+      lastRenderedHtml.itinerary = '';
       if (db && currentUser) {
         try {
           await addDoc(getPublicCol('itinerary'), payload);
-          showToast(`✨ 已將「${spot.name}」加入 Day ${state.selectedDay} 並自動排序！`);
+          showToast(`✨ 已將「${spot.name}」加入 Day ${state.selectedDay} 並更新路線時間！`);
         } catch (err) { console.error(err); }
       } else {
         const newId = 'itin-' + Date.now();
