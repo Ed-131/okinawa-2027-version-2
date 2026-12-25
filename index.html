@@ -929,13 +929,17 @@
       <!-- 內建新版支援 JSONP + 雲端資料庫的 GAS 程式碼複製區 -->
       <details open class="rounded-2xl border border-ocean-200 bg-ocean-50/70 p-3 text-xs text-slate-600">
         <summary class="font-cute font-bold text-ocean-700 cursor-pointer select-none">
-          🛠️ 步驟：複製「雲端共編＋短網址解析」二合一 GAS 程式碼
+          🛠️ 步驟：複製「雲端共編＋手機短網址強化解析」GAS 程式碼
         </summary>
         <div class="mt-2 space-y-2 leading-relaxed">
-          <p>將 Apps Script 的 <code class="bg-white px-1 rounded">Code.gs</code> 全部覆蓋成以下新版程式碼，再點右上角<b>「部署 → 管理部署作業 → 編輯 → 版本選『新版本』→ 部署」</b>（網址不變），接著在電腦和手機都貼上同一個網址即可即時同步！</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>將 Apps Script 的 <code class="bg-white px-1 rounded">Code.gs</code> 全部覆蓋成新版程式碼並按儲存。</li>
+            <li>在上方函式選單選擇 <code class="bg-white px-1 rounded">testAuthorizeMaps</code>，點一次<b>「▶ 執行」</b>完成 Google 地圖定位授權（只需做一次）。</li>
+            <li>點右上角<b>「部署 → 管理部署作業 → 編輯 → 版本選『新版本』→ 部署」</b>（網址不變），再回來點「🧪 測試連線與解析」即可！</li>
+          </ol>
           <button type="button" onclick="copyGasScript()"
             class="w-full py-2 rounded-xl bg-white hover:bg-ocean-100 border border-ocean-200 text-ocean-700 font-cute font-bold text-xs transition-all">
-            📋 一鍵複製新版 GAS 程式碼（含雲端共編＋短網址解析）
+            📋 一鍵複製強化版 GAS 程式碼（含手機短網址定位＋雲端共編）
           </button>
         </div>
       </details>
@@ -1785,6 +1789,13 @@
 
     window.copyGasScript = function() {
       const gasCode = [
+        '// 【首次更新必做】請在 Apps Script 上方選擇 testAuthorizeMaps 並點「執行」一次，授權 Maps 定位服務',
+        'function testAuthorizeMaps() {',
+        '  var geo = Maps.newGeocoder().setBounds(26.0, 127.4, 27.0, 128.4).setLanguage("ja").geocode("古宇利島 沖縄県");',
+        '  var res = UrlFetchApp.fetch("https://maps.app.goo.gl/8dVy7L4TK36GZNkh9", { followRedirects: false, muteHttpExceptions: true });',
+        '  Logger.log("Maps授權狀態: " + (geo && geo.status) + " / 短網址狀態: " + res.getResponseCode());',
+        '}',
+        '',
         'function doGet(e) {',
         '  var p = (e && e.parameter) ? e.parameter : {};',
         '  var cb = p.callback ? p.callback.replace(/[^a-zA-Z0-9_$.]/g, "") : "";',
@@ -1796,15 +1807,24 @@
         '  var rawUrl = p.url ? p.url.trim() : "";',
         '  if (!rawUrl) return sendOut_({ ok: false, error: "缺少 url 或 action 參數" }, cb);',
         '  try {',
+        '    var commonHeaders = {',
+        '      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",',
+        '      "Accept-Language": "zh-TW,zh;q=0.9,ja;q=0.8,en;q=0.7",',
+        '      "Cookie": "CONSENT=YES+cb.20210720-07-p0.en+FX+410; SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiAo_CmBg"',
+        '    };',
         '    var currentUrl = rawUrl;',
-        '    for (var i = 0; i < 6; i++) {',
+        '    for (var i = 0; i < 8; i++) {',
+        '      if (currentUrl.indexOf("consent.google.com") !== -1) {',
+        '        var contMatch = currentUrl.match(/[?&]continue=([^&]+)/i);',
+        '        if (contMatch && contMatch[1]) {',
+        '          currentUrl = decodeURIComponent(contMatch[1]);',
+        '          continue;',
+        '        }',
+        '      }',
         '      var res = UrlFetchApp.fetch(currentUrl, {',
         '        followRedirects: false,',
         '        muteHttpExceptions: true,',
-        '        headers: {',
-        '          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",',
-        '          "Accept-Language": "zh-TW,zh;q=0.9,ja;q=0.8,en;q=0.7"',
-        '        }',
+        '        headers: commonHeaders',
         '      });',
         '      var code = res.getResponseCode();',
         '      var headers = res.getHeaders();',
@@ -1815,37 +1835,87 @@
         '    }',
         '    var name = extractPlaceNameFromUrl_(currentUrl);',
         '    var coords = extractCoordsFromUrl_(currentUrl);',
-        '    if (!name) {',
-        '      var pageRes = UrlFetchApp.fetch(currentUrl, {',
+        '    var coordSource = coords ? "url" : "";',
+        '    var address = "";',
+        '    var geoWarning = "";',
+        '    if (!name || !coords) {',
+        '      var desktopUrl = stripMobileParams_(currentUrl);',
+        '      var pageRes = UrlFetchApp.fetch(desktopUrl, {',
         '        followRedirects: true,',
         '        muteHttpExceptions: true,',
-        '        headers: {',
-        '          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",',
-        '          "Accept-Language": "zh-TW,zh;q=0.9,ja;q=0.8"',
-        '        }',
+        '        headers: commonHeaders',
         '      });',
         '      var html = pageRes.getContentText("UTF-8");',
-        '      var ogMatch = html.match(/<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']/i)',
-        '                 || html.match(/<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:title["\']/i)',
-        '                 || html.match(/<title>([^<]+)<\\/title>/i);',
-        '      if (ogMatch && ogMatch[1]) {',
-        '        name = decodeHtmlEntities_(ogMatch[1]).replace(/\\s*[-–—·]\\s*Google\\s*(地圖|Maps).*$/i, "").trim();',
+        '      if (!name) {',
+        '        var ogMatch = html.match(/<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']/i)',
+        '                   || html.match(/<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:title["\']/i)',
+        '                   || html.match(/<title>([^<]+)<\\/title>/i);',
+        '        if (ogMatch && ogMatch[1]) {',
+        '          name = decodeHtmlEntities_(ogMatch[1]).replace(/\\s*[-–—·]\\s*Google\\s*(地圖|Maps).*$/i, "").trim();',
+        '        }',
         '      }',
+        '      address = extractAddressFromHtml_(html);',
         '      if (!coords) {',
-        '        var hc = html.match(/\\[null,null,(2[4-7]\\.\\d+),(12[6-9]\\.\\d+)\\]/);',
-        '        if (hc) coords = { lat: parseFloat(hc[1]), lng: parseFloat(hc[2]) };',
+        '        coords = extractCoordsFromHtml_(html);',
+        '        if (coords) coordSource = "html";',
         '      }',
         '    }',
-        '    var region = "south";',
+        '    if (!coords && (address || name)) {',
+        '      var queries = [];',
+        '      if (address) {',
+        '        queries.push({ q: address, src: "address_geo" });',
+        '        if (address.indexOf("沖縄") === -1 && address.toLowerCase().indexOf("okinawa") === -1) {',
+        '          queries.push({ q: address + " 沖縄県", src: "address_geo" });',
+        '        }',
+        '      }',
+        '      if (name) {',
+        '        queries.push({ q: name + " 沖縄県", src: "name_geo" });',
+        '        queries.push({ q: name + " Okinawa", src: "name_geo" });',
+        '      }',
+        '      for (var qi = 0; qi < queries.length; qi++) {',
+        '        try {',
+        '          var geo = Maps.newGeocoder().setBounds(26.0, 127.4, 27.0, 128.4).setLanguage("ja").geocode(queries[qi].q);',
+        '          if (geo && geo.status === "OK" && geo.results && geo.results.length > 0) {',
+        '            var loc = geo.results[0].geometry.location;',
+        '            if (loc && loc.lat >= 24.0 && loc.lat <= 27.5 && loc.lng >= 122.5 && loc.lng <= 131.5) {',
+        '              coords = { lat: loc.lat, lng: loc.lng };',
+        '              coordSource = queries[qi].src;',
+        '              if (!address && geo.results[0].formatted_address) address = geo.results[0].formatted_address;',
+        '              break;',
+        '            }',
+        '          }',
+        '        } catch (ge) {',
+        '          geoWarning = ge && ge.message ? ge.message : "Maps 服務尚未授權";',
+        '          break;',
+        '        }',
+        '      }',
+        '    }',
+        '    var region = "";',
         '    if (coords && !isNaN(coords.lat)) {',
         '      if (coords.lat >= 26.52) region = "north";',
         '      else if (coords.lat >= 26.27) region = "central";',
         '      else region = "south";',
         '    }',
-        '    return sendOut_({ ok: true, name: name || "", lat: coords ? coords.lat : null, lng: coords ? coords.lng : null, region: region, expandedUrl: currentUrl }, cb);',
+        '    return sendOut_({',
+        '      ok: true,',
+        '      name: name || "",',
+        '      address: address || "",',
+        '      lat: coords ? coords.lat : null,',
+        '      lng: coords ? coords.lng : null,',
+        '      region: region,',
+        '      coordSource: coordSource,',
+        '      geoWarning: geoWarning,',
+        '      expandedUrl: currentUrl',
+        '    }, cb);',
         '  } catch (err) {',
         '    return sendOut_({ ok: false, error: err.message }, cb);',
         '  }',
+        '}',
+        'function stripMobileParams_(url) {',
+        '  return url',
+        '    .replace(/([?&])(g_st|entry|coh|skid)=[^&]*/gi, "$1")',
+        '    .replace(/[?&]&+/g, function(m) { return m.charAt(0); })',
+        '    .replace(/[?&]+$/, "");',
         '}',
         'function handleDbLoad_(cb) {',
         '  try {',
@@ -1917,6 +1987,41 @@
         '  if (a && isOk(parseFloat(a[1]), parseFloat(a[2]))) return { lat: parseFloat(a[1]), lng: parseFloat(a[2]) };',
         '  return null;',
         '}',
+        'function extractAddressFromHtml_(html) {',
+        '  var descMatch = html.match(/<meta[^>]+property=["\']og:description["\'][^>]+content=["\']([^"\']+)["\']/i)',
+        '               || html.match(/<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:description["\']/i)',
+        '               || html.match(/<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']/i);',
+        '  if (descMatch && descMatch[1]) {',
+        '    var desc = decodeHtmlEntities_(descMatch[1]);',
+        '    var jpInDesc = desc.match(/(?:〒?\\d{3}-\\d{4}\\s*)?(?:沖縄県|沖繩縣)[^·|<>"]{3,60}/);',
+        '    if (jpInDesc) return jpInDesc[0].trim();',
+        '    var enInDesc = desc.match(/[^·|<>"]{4,70}Okinawa\\s+\\d{3}-\\d{4}/i);',
+        '    if (enInDesc) return enInDesc[0].trim();',
+        '  }',
+        '  var jpRaw = html.match(/(?:〒\\d{3}-\\d{4}\\s*)?沖縄県[^"\\\'<>\\\\]{3,60}/);',
+        '  if (jpRaw) return decodeHtmlEntities_(jpRaw[0]).trim();',
+        '  var enRaw = html.match(/\\d{1,4}[^"\\\'<>\\\\]{2,55}Okinawa\\s+90\\d-\\d{4}/i);',
+        '  if (enRaw) return decodeHtmlEntities_(enRaw[0]).trim();',
+        '  return "";',
+        '}',
+        'function extractCoordsFromHtml_(html) {',
+        '  var isOk = function(la, ln) { return !isNaN(la) && !isNaN(ln) && la >= 24.0 && la <= 27.5 && ln >= 122.5 && ln <= 131.5; };',
+        '  var patterns = [',
+        '    /(?:center|markers|ll)=(2[4-7]\\.\\d+)(?:%2C|,)(12[6-9]\\.\\d+)/i,',
+        '    /!3d(2[4-7]\\.\\d+)!4d(12[6-9]\\.\\d+)/,',
+        '    /\\[null,null,(2[4-7]\\.\\d+),(12[6-9]\\.\\d+)\\]/,',
+        '    /null,null,(2[4-7]\\.\\d{4,}),(12[6-9]\\.\\d{4,})/,',
+        '    /,(2[4-7]\\.\\d{5,}),(12[6-9]\\.\\d{5,})[\\],]/',
+        '  ];',
+        '  for (var i = 0; i < patterns.length; i++) {',
+        '    var m = html.match(patterns[i]);',
+        '    if (m) {',
+        '      var la = parseFloat(m[1]), ln = parseFloat(m[2]);',
+        '      if (isOk(la, ln)) return { lat: la, lng: ln };',
+        '    }',
+        '  }',
+        '  return null;',
+        '}',
         'function decodeHtmlEntities_(str) {',
         '  return str.replace(/&amp;/g, "&").replace(/&quot;/g, \'"\').replace(/&#39;/g, "\'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");',
         '}',
@@ -1931,7 +2036,7 @@
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(gasCode)
-          .then(() => showToast('📋 已複製新版二合一 GAS 程式碼！'))
+          .then(() => showToast('📋 已複製強化版 GAS 程式碼！記得先執行 testAuthorizeMaps 授權'))
           .catch(() => fallbackCopyText(gasCode));
       } else {
         fallbackCopyText(gasCode);
@@ -1947,12 +2052,20 @@
       ta.select();
       try {
         document.execCommand('copy');
-        showToast('📋 已複製新版二合一 GAS 程式碼！');
+        showToast('📋 已複製強化版 GAS 程式碼！');
       } catch (e) {
         showToast('⚠️ 無法自動複製，請手動確認瀏覽器權限');
       }
       document.body.removeChild(ta);
     }
+
+    const COORD_SOURCE_LABELS = {
+      url: '網址座標',
+      html: '網頁定位',
+      address_geo: '地址反查定位',
+      name_geo: '景點定位',
+      frontend_geo: '公開圖資定位'
+    };
 
     window.testGasConnection = async function() {
       const url = document.getElementById('gasUrlInput').value.trim();
@@ -1969,31 +2082,39 @@
       btn.disabled = true;
       btn.textContent = '測試中...';
       resBox.className = 'text-xs p-3 rounded-2xl border bg-ocean-50 border-ocean-200 text-ocean-700 font-bold';
-      resBox.textContent = '🌊 正在測試 GAS 雲端共編與短網址解析連線...';
+      resBox.textContent = '🌊 正在測試 GAS 雲端共編與手機短網址座標定位...';
       resBox.classList.remove('hidden');
 
       try {
         const dbRes = await callGasJsonp(url, { action: 'load' });
         const dbOk = Boolean(dbRes && dbRes.ok);
 
-        const mapRes = await callGasApi(url, 'https://maps.app.goo.gl/SToeaEuKSXpiZyq59');
+        // 直接使用手機版無座標短網址（古宇利蝦蝦飯）實測定位能力
+        const mapRes = await callGasApi(url, 'https://maps.app.goo.gl/8dVy7L4TK36GZNkh9');
         const mapOk = Boolean(mapRes && mapRes.ok);
 
         if (dbOk && mapOk) {
-          resBox.className = 'text-xs p-3 rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-700 space-y-1';
+          const hasCoords = isValidOkinawaCoord(Number(mapRes.lat), Number(mapRes.lng));
+          const srcLabel = COORD_SOURCE_LABELS[mapRes.coordSource] || '已定位';
+          const coordLine = hasCoords
+            ? `<div>🧭 手機短網址定位：<b>成功</b>（${Number(mapRes.lat).toFixed(4)}, ${Number(mapRes.lng).toFixed(4)}・${srcLabel}）</div>`
+            : `<div class="text-amber-700 font-bold">⚠️ 手機短網址尚未取得座標：${mapRes.geoWarning ? '請在 Apps Script 執行一次 testAuthorizeMaps 完成 Maps 授權' : '請確認已複製上方強化版程式碼並部署「新版本」'}</div>`;
+
+          resBox.className = `text-xs p-3 rounded-2xl border space-y-1 ${hasCoords ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-800'}`;
           resBox.innerHTML = `
-            <div class="font-bold">✅ 連線與解析測試完全成功！</div>
-            <div>☁️ 雲端共編資料庫：正常（已讀取 ${(dbRes.itinerary || []).length} 筆行程、${(dbRes.spots || []).length} 筆口袋名單）</div>
-            <div>📍 短網址展開測試：<b>${escapeHtml(mapRes.name || '已成功展開')}</b>（${REGIONS[mapRes.region]?.label || '已定位'}）</div>
+            <div class="font-bold">${hasCoords ? '✅ 雲端共編與手機短網址定位測試完全成功！' : '✅ 雲端共編正常，但建議更新強化版 GAS 以啟用手機短網址定位'}</div>
+            <div>☁️ 雲端共編資料庫：正常（${(dbRes.itinerary || []).length} 筆行程、${(dbRes.spots || []).length} 筆口袋名單）</div>
+            <div>📍 短網址實測：<b>${escapeHtml(mapRes.name || '已展開')}</b>（${REGIONS[mapRes.region]?.label || '未定位區域'}）</div>
+            ${coordLine}
           `;
         } else {
-          throw new Error(dbRes?.error || mapRes?.error || '請確認已更新為新版二合一程式碼並部署新版本');
+          throw new Error(dbRes?.error || mapRes?.error || '請確認已更新為強化版程式碼並部署新版本');
         }
       } catch (err) {
         resBox.className = 'text-xs p-3 rounded-2xl border bg-rose-50 border-rose-200 text-rose-700 space-y-1';
         resBox.innerHTML = `
           <div class="font-bold">❌ 測試失敗：${escapeHtml(err.message)}</div>
-          <div>請確認 Apps Script 部署時「誰可以存取」已選為 <b>所有人</b>，且已複製新版程式碼重新部署成「新版本」。</div>
+          <div>請確認 Apps Script 部署時「誰可以存取」已選為 <b>所有人</b>，且已複製強化版程式碼重新部署成「新版本」。</div>
         `;
       } finally {
         btn.disabled = false;
@@ -2006,6 +2127,69 @@
       if (lat >= 26.52) return 'north';
       if (lat >= 26.27) return 'central';
       return 'south';
+    }
+
+    // 依沖繩地名／常見景點關鍵字輔助判別區域（當短網址未回傳經緯度時備援）
+    function inferRegionByKeyword(text) {
+      if (!text) return null;
+      const lower = String(text).toLowerCase();
+      const northKeys = [
+        '古宇利', '名護', '今歸仁', '今帰仁', '本部', '美麗海', '美ら海', '水族館',
+        '備瀨', '備瀬', '瀨底', '瀬底', '許田', '屋我地', '邊戶', '辺戸', '國頭', '国頭',
+        '大宜味', '東村', '鳳梨園', '海洋博', '翡翠海灘', '心形岩', '心型岩', '蝦蝦飯',
+        'kouri', 'nago', 'nakijin', 'motobu', 'churaumi', 'sesoko', 'bise'
+      ];
+      if (northKeys.some(k => lower.includes(k))) return 'north';
+
+      const centralKeys = [
+        '北谷', '美國村', 'アメリカンビレッジ', '美濱', '美浜', '恩納', '萬座毛', '万座毛',
+        '殘波', '残波', '讀谷', '読谷', '青之洞窟', '真榮田', '真栄田', '港川', '浦添',
+        '宜野灣', '宜野湾', '沖繩市', '沖縄市', '宇流麻', 'うるま', '海中道路', '勝連',
+        '嘉手納', '泡瀨', '泡瀬', 'ライカム', 'rycom', '永旺夢樂城', '東南植物樂園',
+        '琉球村', '部瀨名', '部瀬名', 'banta', 'chatan', 'mihama', 'onna', 'yomitan',
+        'urasoe', 'ginowan', 'uruma'
+      ];
+      if (centralKeys.some(k => lower.includes(k))) return 'central';
+
+      const southKeys = [
+        '那霸', '那覇', '國際通', '国際通り', '牧志', '壺屋', '首里', '波上宮',
+        '瀨長島', '瀬長島', '豐見城', '豊見城', '系滿', '糸満', '玉泉洞', '沖繩世界',
+        '南城', '知念', '奧武島', '奥武島', '齋場', '斎場', '新原', 'ashibinaa',
+        'iias', 'dmm', '小祿', '小禄', '新都心', 'おもろまち', '泊港', '泊いゆまち',
+        '安里', '榮町', '栄町', '壺川', 'naha', 'itoman', 'nanjo', 'tomigusuku',
+        'senaga', 'shuri', 'makishi'
+      ];
+      if (southKeys.some(k => lower.includes(k))) return 'south';
+
+      return null;
+    }
+
+    // 前端透過 OpenStreetMap Nominatim 備援查詢沖繩精確經緯度
+    async function geocodeOkinawaFrontend(query) {
+      if (!query || !query.trim()) return null;
+      try {
+        const q = `${query.trim()} Okinawa`;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&viewbox=127.4,27.0,128.4,26.0&bounded=1&q=${encodeURIComponent(q)}`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const res = await fetch(url, {
+          signal: controller.signal,
+          headers: { 'Accept-Language': 'zh-TW,ja,en' }
+        });
+        clearTimeout(timer);
+        if (!res.ok) return null;
+        const arr = await res.json();
+        if (Array.isArray(arr) && arr.length > 0) {
+          const lat = parseFloat(arr[0].lat);
+          const lng = parseFloat(arr[0].lon);
+          if (isValidOkinawaCoord(lat, lng)) {
+            return { lat, lng };
+          }
+        }
+      } catch (e) {
+        console.warn('前端座標補充查詢略過:', e.message);
+      }
+      return null;
     }
 
     // 確認經緯度落在沖繩合理範圍，避免誤抓到 Google Maps 畫面中心點（如台灣座標）
@@ -2088,18 +2272,22 @@
       }
 
       const isShortUrl = /maps\.app\.goo\.gl|goo\.gl\/maps/i.test(extractedUrl);
+      // 每次重新解析前先清除舊座標，避免沿用前一次的殘留經緯度
+      latInput.value = '';
+      lngInput.value = '';
 
       // 2. 若為完整長網址，直接前端解析
       if (!isShortUrl) {
         const parsed = parseFullGoogleMapsUrl(extractedUrl);
         if (parsed.name) nameInput.value = parsed.name;
-        if (parsed.region) regionInput.value = parsed.region;
+        const resolvedRegion = parsed.region || inferRegionByKeyword(`${parsed.name || nameInput.value} ${extractedUrl}`);
+        if (resolvedRegion && REGIONS[resolvedRegion]) regionInput.value = resolvedRegion;
         if (parsed.lat) latInput.value = parsed.lat;
         if (parsed.lng) lngInput.value = parsed.lng;
 
         statusBox.className = 'text-[11px] text-emerald-600 font-bold';
         statusBox.textContent = parsed.name
-          ? `✅ 已自動帶入「${parsed.name}」${parsed.region ? '（' + REGIONS[parsed.region].label + '）' : ''}`
+          ? `✅ 已自動帶入「${parsed.name}」${resolvedRegion ? '（' + REGIONS[resolvedRegion].label + '）' : '（請手動確認區域）'}`
           : '💡 已讀取網址，請確認或手動補上景點名稱。';
         statusBox.classList.remove('hidden');
         return;
@@ -2130,26 +2318,64 @@
           // 優先從展開後的完整網址再做一次 !3d!4d 精準座標提取，避免舊版 GAS 抓到 @ 畫面中心點
           let bestLat = typeof data.lat === 'number' ? data.lat : parseFloat(data.lat);
           let bestLng = typeof data.lng === 'number' ? data.lng : parseFloat(data.lng);
+          let coordSource = data.coordSource || '';
           if (data.expandedUrl) {
             const expParsed = parseFullGoogleMapsUrl(data.expandedUrl);
             if (isValidOkinawaCoord(expParsed.lat, expParsed.lng)) {
               bestLat = expParsed.lat;
               bestLng = expParsed.lng;
+              coordSource = 'url';
             }
           }
+
+          // 若 GAS 尚未取得座標，依序用抓到的地址與景點名稱做前端備援定位
+          const resolvedName = (data.name || nameInput.value || '').trim();
+          const resolvedAddress = (data.address || '').trim();
+          if (!isValidOkinawaCoord(bestLat, bestLng) && resolvedAddress) {
+            const addrGeo = await geocodeOkinawaFrontend(resolvedAddress);
+            if (addrGeo) {
+              bestLat = addrGeo.lat;
+              bestLng = addrGeo.lng;
+              coordSource = 'frontend_geo';
+            }
+          }
+          if (!isValidOkinawaCoord(bestLat, bestLng) && resolvedName) {
+            const frontGeo = await geocodeOkinawaFrontend(resolvedName);
+            if (frontGeo) {
+              bestLat = frontGeo.lat;
+              bestLng = frontGeo.lng;
+              coordSource = 'frontend_geo';
+            }
+          }
+
           if (isValidOkinawaCoord(bestLat, bestLng)) {
             latInput.value = bestLat;
             lngInput.value = bestLng;
             const inferred = inferRegionByLat(bestLat);
             if (inferred && REGIONS[inferred]) regionInput.value = inferred;
-          } else if (data.region && REGIONS[data.region]) {
-            regionInput.value = data.region;
-          }
+            const srcText = COORD_SOURCE_LABELS[coordSource] || '精確座標';
 
-          statusBox.className = 'text-[11px] text-emerald-600 font-bold';
-          statusBox.textContent = data.name
-            ? `✅ 自動展開成功：「${data.name}」（${REGIONS[regionInput.value]?.label || '已定位'}${isValidOkinawaCoord(bestLat, bestLng) ? '・已取得精確座標' : ''}）`
-            : '✅ 短網址已展開，但未抓到名稱，請手動輸入名稱。';
+            statusBox.className = 'text-[11px] text-emerald-600 font-bold';
+            statusBox.textContent = resolvedName
+              ? `✅ 自動展開成功：「${resolvedName}」（${REGIONS[regionInput.value]?.label || '已定位'}・${srcText}）`
+              : `✅ 短網址已展開並取得${srcText}，請手動補上景點名稱。`;
+          } else {
+            // 無座標時不再盲目採用舊版 GAS 預設的 "south"，改依地址與名稱關鍵字判別或提醒手動確認
+            const kwRegion = inferRegionByKeyword(`${resolvedName} ${resolvedAddress} ${data.expandedUrl || ''}`);
+            const authHint = data.geoWarning
+              ? '（GAS 尚未授權 Maps：請在 Apps Script 執行一次 testAuthorizeMaps）'
+              : '（請更新並部署強化版 GAS 以啟用手機短網址定位）';
+            if (kwRegion && REGIONS[kwRegion]) {
+              regionInput.value = kwRegion;
+              statusBox.className = 'text-[11px] text-emerald-600 font-bold';
+              statusBox.textContent = `✅ 自動展開成功：「${resolvedName}」（依地名判別為「${REGIONS[kwRegion].label}」${authHint}）`;
+            } else {
+              statusBox.className = 'text-[11px] text-amber-600 font-bold';
+              statusBox.textContent = resolvedName
+                ? `⚠️ 已帶入「${resolvedName}」，但未取得座標，請手動選擇「沖繩區域」${authHint}`
+                : `✅ 短網址已展開，但未抓到名稱與座標，請手動填寫。`;
+            }
+          }
         } else {
           throw new Error(data?.error || '解析回傳錯誤');
         }
@@ -2667,6 +2893,7 @@
         try {
           let lat = null;
           let lng = null;
+          let resolvedAddr = '';
           const isShort = /maps\.app\.goo\.gl|goo\.gl\/maps/i.test(item.mapUrl);
           if (!isShort) {
             const p = parseFullGoogleMapsUrl(item.mapUrl);
@@ -2674,6 +2901,7 @@
           } else {
             const data = await callGasApi(state.gasUrl, item.mapUrl);
             if (data && data.ok) {
+              resolvedAddr = (data.address || '').trim();
               if (data.expandedUrl) {
                 const p = parseFullGoogleMapsUrl(data.expandedUrl);
                 if (isValidOkinawaCoord(p.lat, p.lng)) { lat = p.lat; lng = p.lng; }
@@ -2695,6 +2923,33 @@
               await updateDoc(getPublicDoc('itinerary', item.id), { lat, lng, region: item.region });
             } else if (gasSyncActive) {
               await gasUpsert('itinerary', item.id, item);
+            }
+          } else {
+            // 若 GAS 仍未取得座標，依序用地址或景點名稱做前端查詢，或依地名修正區域
+            const frontGeo = (resolvedAddr ? await geocodeOkinawaFrontend(resolvedAddr) : null)
+              || await geocodeOkinawaFrontend(item.name);
+            if (frontGeo) {
+              item.lat = frontGeo.lat;
+              item.lng = frontGeo.lng;
+              const inferred = inferRegionByLat(frontGeo.lat);
+              if (inferred) item.region = inferred;
+              fixedCount++;
+              if (db && currentUser) {
+                await updateDoc(getPublicDoc('itinerary', item.id), { lat: item.lat, lng: item.lng, region: item.region });
+              } else if (gasSyncActive) {
+                await gasUpsert('itinerary', item.id, item);
+              }
+            } else {
+              const kwRegion = inferRegionByKeyword(`${item.name} ${resolvedAddr}`);
+              if (kwRegion && kwRegion !== item.region) {
+                item.region = kwRegion;
+                fixedCount++;
+                if (db && currentUser) {
+                  await updateDoc(getPublicDoc('itinerary', item.id), { region: item.region });
+                } else if (gasSyncActive) {
+                  await gasUpsert('itinerary', item.id, item);
+                }
+              }
             }
           }
         } catch (err) {
